@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./introducer/introducer.css";
 
 export const metadata: Metadata = {
   title: "PFOS | Project Finance Operating System — KCCSPI",

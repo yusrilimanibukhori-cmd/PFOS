@@ -26,6 +26,8 @@ const emptyProfile: CompanyProfile = { company_name: '', country: '', industry: 
 export function CompanyProfileForm() {
   const [userId, setUserId] = useState<string | null>(null);
   const [values, setValues] = useState<CompanyProfile>(emptyProfile);
+  const [referralCode, setReferralCode] = useState('');
+  const [referralLinked, setReferralLinked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -34,8 +36,12 @@ export function CompanyProfileForm() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { setLoading(false); return; }
       setUserId(data.user.id);
-      const { data: company } = await supabase.from('company_profiles').select('company_name,country,industry,website,company_description,legal_entity_type,contact_person,position,email,phone_number').eq('user_id', data.user.id).maybeSingle();
-      if (company) setValues(company);
+      const { data: company } = await supabase.from('company_profiles').select('company_name,country,industry,website,company_description,legal_entity_type,contact_person,position,email,phone_number,referral_id').eq('user_id', data.user.id).maybeSingle();
+      if (company) {
+        const { referral_id, ...profile } = company;
+        setValues(profile);
+        setReferralLinked(Boolean(referral_id));
+      }
       setLoading(false);
     });
   }, []);
@@ -44,8 +50,17 @@ export function CompanyProfileForm() {
     event.preventDefault();
     if (!userId) return;
     setBusy(true); setNotice('');
-    const { error } = await supabase.from('company_profiles').upsert({ ...values, user_id: userId, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-    setNotice(error ? error.message : 'Company profile saved.');
+    const { data, error } = await supabase.from('company_profiles').upsert({ ...values, user_id: userId, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).select('id,referral_id').single();
+    if (error) {
+      setNotice(error.message);
+    } else if (referralCode.trim() && !data.referral_id) {
+      const { data: linked, error: linkError } = await supabase.rpc('link_company_referral', { p_company_profile_id: data.id, p_referral_code: referralCode.trim() });
+      if (linkError || !linked) setNotice('Company profile saved, but that referral code could not be linked. Check the code with your introducer.');
+      else { setReferralLinked(true); setReferralCode(''); setNotice('Company profile saved and referral linked.'); }
+    } else {
+      setReferralLinked(Boolean(data.referral_id));
+      setNotice('Company profile saved.');
+    }
     setBusy(false);
   }
 
@@ -61,8 +76,9 @@ export function CompanyProfileForm() {
         <form className="company-form" onSubmit={saveProfile}>
           <div className="company-form-grid">
             {fields.map(field => <label className={field.wide ? 'company-field wide' : 'company-field'} key={field.name}>{field.label}<input type={field.type ?? 'text'} required={field.required} value={values[field.name]} onChange={event => setValues({ ...values, [field.name]: event.target.value })} placeholder={field.placeholder}/></label>)}
+            <label className="company-field wide">Introducer referral code{referralLinked ? <span className="referral-linked-note"><ShieldCheck size={14}/> Referral linked to your company profile</span> : <><input value={referralCode} onChange={event => setReferralCode(event.target.value)} placeholder="Enter the code shared by your introducer"/><small className="referral-code-help">Optional · linking a referral does not change ownership of your company or applications.</small></>}</label>
           </div>
-          <div className="company-form-foot"><span><ShieldCheck size={15}/> Your profile is visible only to you in your PFOS account.</span><button className="button button-navy" disabled={busy}>{busy ? 'Saving…' : 'Save company profile'} <ArrowRight size={15}/></button></div>
+          <div className="company-form-foot"><span><ShieldCheck size={15}/> Visible to you and authorised PFOS reviewers; a linked introducer can view company details.</span><button className="button button-navy" disabled={busy}>{busy ? 'Saving…' : 'Save company profile'} <ArrowRight size={15}/></button></div>
           {notice && <small className="notice-text">{notice}</small>}
         </form>
         <p className="company-disclaimer">Company profile information supports project facilitation and is not a financing application. Please do not submit confidential information at this stage.</p>
