@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { applicationStatusLabel } from '@/lib/application-status';
 import { ApplicationWorkflow } from '@/components/application-workflow';
 import { MeetingPanel } from '@/components/meeting-management';
+import { ReviewerDocuments } from '@/components/reviewer-documents';
 
 const workflowStatuses = ['draft', 'submitted', 'preliminary_review', 'document_verification', 'readiness_assessment', 'management_review', 'meeting_scheduled', 'due_diligence', 'funding_consideration', 'approved', 'rejected', 'on_hold'];
 type StaffRole = 'reviewer' | 'finance_manager' | 'administrator';
@@ -128,6 +129,7 @@ function ReviewApplicationContent({ role, application, project, company, notes, 
       <section className="review-card"><span className="dash-label">PROJECT INFORMATION</span><h2>{project?.project_name ?? 'Project information'}</h2>{project && <dl><div><dt>Type</dt><dd>{project.project_type}</dd></div><div><dt>Country</dt><dd>{project.country}</dd></div><div><dt>Industry</dt><dd>{project.industry}</dd></div><div><dt>Funding requirement</dt><dd>{project.funding_requirement}</dd></div><div className="review-description"><dt>Description</dt><dd>{project.project_description}</dd></div></dl>}</section>
       <section className="review-card"><span className="dash-label">APPLICANT COMPANY</span><h2>{company?.company_name ?? 'Company information'}</h2>{company ? <dl><div><dt>Contact person</dt><dd>{company.contact_person} · {company.position}</dd></div><div><dt>Email</dt><dd><a href={`mailto:${company.email}`}>{company.email}</a></dd></div><div><dt>Phone</dt><dd>{company.phone_number}</dd></div></dl> : <p className="review-muted">Company profile not available.</p>}</section>
     </div>
+    <ReviewerDocuments applicationId={applicationId}/>
     <section className="review-card internal-notes"><div className="review-notes-heading"><div><span className="dash-label">PRIVATE TO INTERNAL STAFF</span><h2>Internal notes</h2></div><span><ShieldCheck size={14}/> Not visible to applicants</span></div>
       <form onSubmit={event => addNote(event, reviewerId)}><label htmlFor="review-note">Add a review note</label><textarea id="review-note" rows={4} value={noteText} onChange={event => setNoteText(event.target.value)} placeholder="Record observations or follow-up actions for the internal team" required/><button className="button button-navy" type="submit" disabled={busy || !reviewerId}>Add note <ArrowRight size={15}/></button></form>
       {notes.length ? <div className="review-notes-list">{notes.map(note => <article key={note.id}><p>{note.note}</p><small><Clock3 size={12}/> {new Date(note.created_at).toLocaleString()}</small></article>)}</div> : <p className="review-muted">No internal notes have been added.</p>}
