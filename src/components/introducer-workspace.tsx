@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Building2, BriefcaseBusiness, ClipboardList, Copy, Handshake, LayoutDashboard, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, BriefcaseBusiness, ClipboardList, Copy, Handshake, LayoutDashboard, ShieldCheck, Pencil, Trash2, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
 type Section = 'dashboard' | 'companies' | 'projects' | 'applications' | 'referrals';
@@ -100,12 +100,30 @@ function CompaniesView({ data, userId }: { data: WorkspaceData; userId: string }
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setNotice('');
-    const { error } = await supabase.from('company_referrals').insert({ ...values, introduced_by: userId });
-    setNotice(error ? error.message : 'Referral registered. Your unique referral code is ready below.');
-    if (!error) { setValues(blankReferral); window.location.reload(); }
-    setBusy(false);
+    if (editingId) {
+      const { data, error } = await supabase.rpc('update_company_referral', { p_referral_id: editingId, p_company_name: values.company_name, p_country: values.country, p_industry: values.industry, p_website: values.website, p_company_description: values.company_description, p_legal_entity_type: values.legal_entity_type, p_contact_person: values.contact_person, p_position: values.position, p_email: values.email, p_phone_number: values.phone_number });
+      if (error || !data) { setNotice('Unable to update this referral. It may no longer be yours to manage.'); setBusy(false); return; }
+    } else {
+      const { error } = await supabase.from('company_referrals').insert({ ...values, introduced_by: userId });
+      if (error) { setNotice(error.message); setBusy(false); return; }
+    }
+    setValues(blankReferral); setEditingId(null); window.location.reload();
+  }
+  function editReferral(referral: Referral) {
+    setEditingId(referral.id); setNotice('');
+    setValues({ company_name: referral.company_name, country: referral.country, industry: referral.industry, website: referral.website ?? '', company_description: referral.company_description, legal_entity_type: referral.legal_entity_type, contact_person: referral.contact_person, position: referral.position, email: referral.email, phone_number: referral.phone_number });
+  }
+  async function deleteReferral(referral: Referral) {
+    if (!window.confirm(`Delete the unlinked referral for ${referral.company_name}?`)) return;
+    setDeletingId(referral.id); setNotice('');
+    const { data, error } = await supabase.rpc('delete_company_referral', { p_referral_id: referral.id });
+    if (error || !data) { setNotice('Only your unlinked referrals can be deleted. Linked company referrals are retained.'); setDeletingId(null); return; }
+    if (editingId === referral.id) { setEditingId(null); setValues(blankReferral); }
+    window.location.reload();
   }
   async function copyCode(referral: Referral) {
     await navigator.clipboard.writeText(referral.referral_code);
@@ -114,7 +132,24 @@ function CompaniesView({ data, userId }: { data: WorkspaceData; userId: string }
   const fields: { key: keyof typeof blankReferral; label: string; type?: string; required?: boolean; wide?: boolean; placeholder: string }[] = [
     { key: 'company_name', label: 'Company name', required: true, placeholder: 'Registered or operating name' }, { key: 'country', label: 'Country', required: true, placeholder: 'Country of registration or operation' }, { key: 'industry', label: 'Industry', required: true, placeholder: 'e.g. Renewable energy, infrastructure' }, { key: 'website', label: 'Website', type: 'url', placeholder: 'https://example.com' }, { key: 'legal_entity_type', label: 'Legal entity type', required: true, placeholder: 'e.g. Limited liability company' }, { key: 'contact_person', label: 'Contact person', required: true, placeholder: 'Full name' }, { key: 'position', label: 'Position', required: true, placeholder: 'Role or title' }, { key: 'email', label: 'Email', type: 'email', required: true, placeholder: 'name@company.com' }, { key: 'phone_number', label: 'Phone number', type: 'tel', required: true, placeholder: 'Include country code' }, { key: 'company_description', label: 'Company description', required: true, wide: true, placeholder: 'Briefly describe the organisation and its activities' },
   ];
-  return <><section className="introducer-panel"><div className="introducer-panel-head"><div><span className="dash-label">NEW INTRODUCTION</span><h2>Register a company referral</h2></div></div><p className="introducer-help">Enter the company and primary contact details. Share the referral code with the applicant so they can connect their own company profile to this introduction.</p><form className="introducer-form" onSubmit={submit}><div className="introducer-form-grid">{fields.map(field => <label key={field.key} className={field.wide ? 'wide' : ''}>{field.label}<input type={field.type ?? 'text'} required={field.required} value={values[field.key]} placeholder={field.placeholder} onChange={event => setValues({ ...values, [field.key]: event.target.value })}/></label>)}</div><button className="button button-navy" disabled={busy}>{busy ? 'Registering…' : 'Register referral'} <ArrowRight size={15}/></button>{notice && <small className="notice-text">{notice}</small>}</form></section><section className="introducer-panel"><div className="introducer-panel-head"><div><span className="dash-label">YOUR INTRODUCTIONS</span><h2>Introduced companies</h2></div><span className="introducer-count">{data.referrals.length} referrals</span></div>{data.referrals.length ? data.referrals.map(referral => <article className="introduced-company-row" key={referral.id}><div className="introduced-company-main"><span className="company-card-icon"><Building2 size={17}/></span><div><b>{referral.company_name}</b><small>{referral.industry} · {referral.country}</small><small>Registered {new Date(referral.created_at).toLocaleDateString()}</small></div></div><div className="introducer-row-end"><StatusPill status={referral.referral_status}/><button className="referral-code-button" onClick={() => copyCode(referral)}><Copy size={13}/>{copied === referral.id ? 'Copied' : referral.referral_code}</button><Link href={`/introducer/referrals/${referral.id}`} aria-label={`Track ${referral.company_name}`}><ArrowRight size={15}/></Link></div></article>) : <EmptyState title="No company referrals yet" copy="Add a company above to generate a referral code for the applicant."/>}</section></>;
+  return <>
+    <section className="introducer-panel">
+      <div className="introducer-panel-head"><div><span className="dash-label">{editingId ? 'REFERRAL DETAILS' : 'NEW INTRODUCTION'}</span><h2>{editingId ? 'Edit company referral' : 'Register a company referral'}</h2></div></div>
+      <p className="introducer-help">Enter company and primary contact details. Share the referral code with the applicant so they can connect their own profile to this introduction.</p>
+      <form className="introducer-form" onSubmit={submit}>
+        <div className="introducer-form-grid">{fields.map(field => <label key={field.key} className={field.wide ? 'wide' : ''}>{field.label}<input type={field.type ?? 'text'} required={field.required} value={values[field.key]} placeholder={field.placeholder} onChange={event => setValues({ ...values, [field.key]: event.target.value })}/></label>)}</div>
+        <div className="introducer-form-actions"><button className="button button-navy" disabled={busy}>{busy ? 'Saving…' : editingId ? 'Save referral changes' : 'Register referral'} <ArrowRight size={15}/></button>{editingId && <button type="button" className="referral-edit-cancel" onClick={() => { setEditingId(null); setValues(blankReferral); setNotice(''); }}><X size={14}/> Cancel edit</button>}</div>
+        {notice && <small className="notice-text">{notice}</small>}
+      </form>
+    </section>
+    <section className="introducer-panel">
+      <div className="introducer-panel-head"><div><span className="dash-label">YOUR INTRODUCTIONS</span><h2>Introduced companies</h2></div><span className="introducer-count">{data.referrals.length} referrals</span></div>
+      {data.referrals.length ? data.referrals.map(referral => <article className="introduced-company-row" key={referral.id}>
+        <div className="introduced-company-main"><span className="company-card-icon"><Building2 size={17}/></span><div><b>{referral.company_name}</b><small>{referral.industry} · {referral.country}</small><small>Registered {new Date(referral.created_at).toLocaleDateString()}</small></div></div>
+        <div className="introducer-row-end"><StatusPill status={referral.referral_status}/><button type="button" className="referral-code-button" onClick={() => copyCode(referral)}><Copy size={13}/>{copied === referral.id ? 'Copied' : referral.referral_code}</button><button type="button" className="referral-code-button" onClick={() => editReferral(referral)} aria-label="Edit referral" title="Edit referral"><Pencil size={13}/></button>{referral.claimed_company_profile_id === null && referral.referral_status === 'registered' && <button type="button" className="referral-code-button referral-delete-button" onClick={() => deleteReferral(referral)} disabled={deletingId === referral.id} aria-label="Delete referral" title="Delete unlinked referral"><Trash2 size={13}/></button>}<Link href={'/introducer/referrals/' + referral.id} aria-label="Track referral"><ArrowRight size={15}/></Link></div>
+      </article>) : <EmptyState title="No company referrals yet" copy="Add a company above to generate a referral code for the applicant."/>}
+    </section>
+  </>;
 }
 
 function ProjectsView({ data }: { data: WorkspaceData }) {
