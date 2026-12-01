@@ -47,8 +47,8 @@ export function ReviewQueue({ pendingOnly = false }: { pendingOnly?: boolean }) 
       setApplications((data ?? []) as ApplicationRow[]); setLoading(false);
     });
   }, []);
-  return <ReviewerGate render={() => <WorkspaceFrame>
-    <div className="review-nav"><Link className={!pendingOnly ? 'selected' : ''} href="/review">Review queue</Link><Link className={pendingOnly ? 'selected' : ''} href="/review/pending">Pending reviews</Link><Link href="/review/meetings">Meetings</Link><Link href="/review/audit-logs">Audit logs</Link></div>
+  return <ReviewerGate render={role => <WorkspaceFrame>
+    <div className="review-nav"><Link className={!pendingOnly ? 'selected' : ''} href="/review">Review queue</Link><Link className={pendingOnly ? 'selected' : ''} href="/review/pending">Pending reviews</Link><Link href="/review/meetings">Meetings</Link><Link href="/review/audit-logs">Audit logs</Link>{role === 'administrator' && <Link href="/review/users">User administration</Link>}</div>
     <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> INTERNAL REVIEW WORKSPACE</div><h1>{pendingOnly ? 'Pending reviews' : 'Review queue'}</h1><p>Review submitted funding applications and maintain accurate workflow records.</p></div></div>
     <div className="review-queue-tools"><span>{pendingOnly ? 'Applications awaiting a final decision' : 'All funding applications'}</span><label><Search size={14}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search application or project"/></label></div>
     {loading ? <div className="projects-empty">Loading review queue…</div> : (() => {
