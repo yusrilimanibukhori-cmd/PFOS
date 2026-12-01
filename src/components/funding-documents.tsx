@@ -12,6 +12,7 @@ const maxFileSize = 20 * 1024 * 1024;
 
 export function FundingDocuments({ applicationId }: { applicationId: string }) {
   const [userId, setUserId] = useState<string | null>(null);
+  const [uploadedBy, setUploadedBy] = useState('');
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [category, setCategory] = useState<Category>(categories[0]);
   const [loading, setLoading] = useState(true);
@@ -28,6 +29,8 @@ export function FundingDocuments({ applicationId }: { applicationId: string }) {
     supabase.auth.getUser().then(async ({ data }) => {
       if (data.user) {
         setUserId(data.user.id);
+        const { data: profile } = await supabase.from('profiles').select('full_name').eq('id', data.user.id).maybeSingle();
+        setUploadedBy(profile?.full_name || data.user.email || 'You');
         await loadDocuments();
       }
       setLoading(false);
@@ -81,7 +84,7 @@ export function FundingDocuments({ applicationId }: { applicationId: string }) {
     {notice && <p className="document-notice">{notice}</p>}
     {loading ? <div className="documents-empty">Loading documents…</div> : <div className="document-categories">{categories.map(item => {
       const items = documents.filter(document => document.category === item);
-      return <section className="document-category-group" key={item}><h3>{item}<span>{items.length}</span></h3>{items.length ? items.map(document => <article className="document-row" key={document.id}><div className="document-file-icon"><FileText size={17}/></div><div className="document-file-info"><b>{document.file_name}</b><small>{new Date(document.uploaded_at).toLocaleDateString()} · {(document.file_size / 1024 / 1024).toFixed(2)} MB</small></div><div className="document-actions"><button type="button" onClick={() => openDocument(document)} aria-label={`View ${document.file_name}`} title="View"><Eye size={15}/></button><button type="button" onClick={() => openDocument(document, true)} aria-label={`Download ${document.file_name}`} title="Download"><Download size={15}/></button><button type="button" onClick={() => deleteDocument(document)} disabled={busy} aria-label={`Delete ${document.file_name}`} title="Delete"><Trash2 size={15}/></button></div></article>) : <p className="document-category-empty">No documents in this category yet.</p>}</section>;
+      return <section className="document-category-group" key={item}><h3>{item}<span>{items.length}</span></h3>{items.length ? items.map(document => <article className="document-row" key={document.id}><div className="document-file-icon"><FileText size={17}/></div><div className="document-file-info"><b>{document.file_name}</b><small>{new Date(document.uploaded_at).toLocaleDateString()} · Uploaded by {uploadedBy || 'You'} · {(document.file_size / 1024 / 1024).toFixed(2)} MB</small></div><div className="document-actions"><button type="button" onClick={() => openDocument(document)} aria-label={`View ${document.file_name}`} title="View"><Eye size={15}/></button><button type="button" onClick={() => openDocument(document, true)} aria-label={`Download ${document.file_name}`} title="Download"><Download size={15}/></button><button type="button" onClick={() => deleteDocument(document)} disabled={busy} aria-label={`Delete ${document.file_name}`} title="Delete"><Trash2 size={15}/></button></div></article>) : <p className="document-category-empty">No documents in this category yet.</p>}</section>;
     })}</div>}
     <p className="documents-disclaimer">Upload only information appropriate for initial facilitation. Documents are private to your account and are not shared with capital providers unless you separately choose to share them.</p>
   </section>;
