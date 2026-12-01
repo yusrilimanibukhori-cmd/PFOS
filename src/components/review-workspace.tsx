@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, ClipboardCheck, Clock3, Search, ShieldCheck } fr
 import { supabase } from '@/integrations/supabase/client';
 import { applicationStatusLabel } from '@/lib/application-status';
 import { ApplicationWorkflow } from '@/components/application-workflow';
+import { MeetingPanel } from '@/components/meeting-management';
 
 const workflowStatuses = ['draft', 'submitted', 'preliminary_review', 'document_verification', 'readiness_assessment', 'management_review', 'meeting_scheduled', 'due_diligence', 'funding_consideration', 'approved', 'rejected', 'on_hold'];
 type StaffRole = 'reviewer' | 'finance_manager' | 'administrator';
@@ -46,7 +47,7 @@ export function ReviewQueue({ pendingOnly = false }: { pendingOnly?: boolean }) 
     });
   }, []);
   return <ReviewerGate render={() => <WorkspaceFrame>
-    <div className="review-nav"><Link className={!pendingOnly ? 'selected' : ''} href="/review">Review queue</Link><Link className={pendingOnly ? 'selected' : ''} href="/review/pending">Pending reviews</Link></div>
+    <div className="review-nav"><Link className={!pendingOnly ? 'selected' : ''} href="/review">Review queue</Link><Link className={pendingOnly ? 'selected' : ''} href="/review/pending">Pending reviews</Link><Link href="/review/meetings">Meetings</Link><Link href="/review/audit-logs">Audit logs</Link></div>
     <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> INTERNAL REVIEW WORKSPACE</div><h1>{pendingOnly ? 'Pending reviews' : 'Review queue'}</h1><p>Review submitted funding applications and maintain accurate workflow records.</p></div></div>
     <div className="review-queue-tools"><span>{pendingOnly ? 'Applications awaiting a final decision' : 'All funding applications'}</span><label><Search size={14}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search application or project"/></label></div>
     {loading ? <div className="projects-empty">Loading review queue…</div> : (() => {
@@ -122,7 +123,7 @@ function ReviewApplicationContent({ role, application, project, company, notes, 
     <Link className="company-back" href="/review"><ArrowLeft size={14}/> Back to review queue</Link>
     <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> APPLICATION REVIEW · {role.replace('_', ' ').toUpperCase()}</div><h1>{application.application_number}</h1><p>{project?.project_name ?? 'Project details unavailable'} · Received {new Date(application.created_at).toLocaleDateString()}</p></div></div>
     <div className="review-status-editor"><label>Application status<select value={status} onChange={event => setStatus(event.target.value)}>{workflowStatuses.map(value => <option key={value} value={value}>{applicationStatusLabel(value)}</option>)}</select></label><button className="button button-navy" onClick={saveStatus} disabled={busy || status === application.status}>{busy ? 'Saving…' : 'Update status'}</button>{notice && <small>{notice}</small>}</div>
-    <ApplicationWorkflow applicationId={applicationId} currentStatus={application.status}/>
+    <ApplicationWorkflow applicationId={applicationId} currentStatus={application.status}/><MeetingPanel applicationId={applicationId} canManage/>
     <div className="review-detail-grid">
       <section className="review-card"><span className="dash-label">PROJECT INFORMATION</span><h2>{project?.project_name ?? 'Project information'}</h2>{project && <dl><div><dt>Type</dt><dd>{project.project_type}</dd></div><div><dt>Country</dt><dd>{project.country}</dd></div><div><dt>Industry</dt><dd>{project.industry}</dd></div><div><dt>Funding requirement</dt><dd>{project.funding_requirement}</dd></div><div className="review-description"><dt>Description</dt><dd>{project.project_description}</dd></div></dl>}</section>
       <section className="review-card"><span className="dash-label">APPLICANT COMPANY</span><h2>{company?.company_name ?? 'Company information'}</h2>{company ? <dl><div><dt>Contact person</dt><dd>{company.contact_person} · {company.position}</dd></div><div><dt>Email</dt><dd><a href={`mailto:${company.email}`}>{company.email}</a></dd></div><div><dt>Phone</dt><dd>{company.phone_number}</dd></div></dl> : <p className="review-muted">Company profile not available.</p>}</section>

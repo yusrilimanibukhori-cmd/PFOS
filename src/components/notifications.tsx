@@ -1,0 +1,47 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, ArrowRight, Bell, CheckCheck } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+
+type Notification = { id: string; application_id: string | null; notification_type: string; title: string; message: string; read_at: string | null; created_at: string };
+
+export function NotificationsPage() {
+  const [items, setItems] = useState<Notification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    const { data } = await supabase.from('user_notifications').select('id,application_id,notification_type,title,message,read_at,created_at').order('created_at', { ascending: false });
+    setItems(data ?? []); setLoading(false);
+  }
+  useEffect(() => { load(); }, []);
+  const unread = items.filter(item => !item.read_at).length;
+  async function markRead(item: Notification) {
+    if (item.read_at) return;
+    const now = new Date().toISOString();
+    await supabase.from('user_notifications').update({ read_at: now }).eq('id', item.id);
+    setItems(current => current.map(entry => entry.id === item.id ? { ...entry, read_at: now } : entry));
+  }
+  async function markAllRead() {
+    setBusy(true);
+    const now = new Date().toISOString();
+    await supabase.from('user_notifications').update({ read_at: now }).is('read_at', null);
+    setItems(current => current.map(entry => entry.read_at ? entry : { ...entry, read_at: now }));
+    setBusy(false);
+  }
+  return <main className="company-page"><div className="topline"><div className="wrap top-inner"><span>PFOS · NOTIFICATIONS</span><Link href="/#member">Member workspace <ArrowRight size={13}/></Link></div></div><div className="wrap company-page-wrap">
+    <Link className="company-back" href="/#member"><ArrowLeft size={14}/> Back to dashboard</Link>
+    <div className="company-heading"><div className="company-title-icon"><Bell size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> ACTIVITY CENTER</div><h1>Notifications</h1><p>Application and meeting updates for your PFOS workspace.</p></div></div>
+    <div className="notifications-toolbar"><span>{unread} unread</span><button onClick={markAllRead} disabled={!unread || busy}><CheckCheck size={14}/>{busy ? 'Updating…' : 'Mark all as read'}</button></div>
+    {loading ? <div className="projects-empty">Loading notifications…</div> : items.length ? <div className="notifications-list">{items.map(item => { const href = item.application_id ? item.notification_type === 'review_queue' ? `/review/applications/${item.application_id}` : `/applications/${item.application_id}` : '/notifications'; return <Link href={href} key={item.id} className={`notification-item${item.read_at ? '' : ' unread'}`} onClick={() => markRead(item)}><span className="notification-indicator"/><span className="notification-body"><b>{item.title}</b><span>{item.message}</span><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time></span><ArrowRight size={15}/></Link>; })}</div> : <div className="projects-empty"><b>You’re all caught up</b><p>Application and meeting updates will appear here.</p></div>}
+  </div></main>;
+}
+
+export function NotificationsDashboardCard() {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    supabase.from('user_notifications').select('id', { count: 'exact', head: true }).is('read_at', null).then(({ count }) => setUnread(count ?? 0));
+  }, []);
+  return <div className="company-dashboard-card"><div className="company-card-icon"><Bell size={18}/></div><div className="company-card-copy"><span className="dash-label">NOTIFICATIONS</span><b>{unread ? `${unread} unread update${unread === 1 ? '' : 's'}` : 'Application updates'}</b><small>View application and meeting notifications.</small></div><Link className="company-card-link" href="/notifications">View updates <ArrowRight size={14}/></Link></div>;
+}
