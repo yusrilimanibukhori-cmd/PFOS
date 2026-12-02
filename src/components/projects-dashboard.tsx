@@ -16,7 +16,7 @@ export function ProjectsDashboard() {
   }, []);
   return <div className="company-dashboard-card">
     <div className="company-card-icon"><FolderKanban size={18}/></div>
-    <div className="company-card-copy"><span className="dash-label">PROJECTS</span><b>{count ? `${count} ${count === 1 ? 'project' : 'projects'} submitted` : 'Manage your projects'}</b><small>Create and track multiple projects under your company profile.</small></div>
+    <div className="company-card-copy"><span className="dash-label">TOTAL PROJECTS</span><b>{count ? `${count} ${count === 1 ? 'project' : 'projects'} submitted` : 'Manage your projects'}</b><small>Create and track multiple projects under your company profile.</small></div>
     <Link className="company-card-link" href="/projects">View projects <ArrowRight size={14}/></Link>
   </div>;
 }
