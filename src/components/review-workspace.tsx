@@ -8,6 +8,7 @@ import { applicationStatusLabel } from '@/lib/application-status';
 import { ApplicationWorkflow } from '@/components/application-workflow';
 import { MeetingPanel } from '@/components/meeting-management';
 import { ReviewerDocuments } from '@/components/reviewer-documents';
+import { ReviewerAssignment } from '@/components/reviewer-assignment';
 import { InternalDashboardOverview } from '@/components/internal-dashboard-overview';
 
 const workflowStatuses = ['draft', 'submitted', 'preliminary_review', 'document_verification', 'readiness_assessment', 'management_review', 'meeting_scheduled', 'due_diligence', 'funding_consideration', 'approved', 'rejected', 'on_hold'];
@@ -126,6 +127,7 @@ function ReviewApplicationContent({ role, application, project, company, notes, 
     <Link className="company-back" href="/review"><ArrowLeft size={14}/> Back to review queue</Link>
     <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> APPLICATION REVIEW · {role.replace('_', ' ').toUpperCase()}</div><h1>{application.application_number}</h1><p>{project?.project_name ?? 'Project details unavailable'} · Received {new Date(application.created_at).toLocaleDateString()}</p></div></div>
     <div className="review-status-editor"><label>Application status<select value={status} onChange={event => setStatus(event.target.value)}>{workflowStatuses.map(value => <option key={value} value={value}>{applicationStatusLabel(value)}</option>)}</select></label><button className="button button-navy" onClick={saveStatus} disabled={busy || status === application.status}>{busy ? 'Saving…' : 'Update status'}</button>{notice && <small>{notice}</small>}</div>
+    <ReviewerAssignment applicationId={applicationId} role={role}/>
     <ApplicationWorkflow applicationId={applicationId} currentStatus={application.status}/><MeetingPanel applicationId={applicationId} canManage/>
     <div className="review-detail-grid">
       <section className="review-card"><span className="dash-label">PROJECT INFORMATION</span><h2>{project?.project_name ?? 'Project information'}</h2>{project && <dl><div><dt>Type</dt><dd>{project.project_type}</dd></div><div><dt>Country</dt><dd>{project.country}</dd></div><div><dt>Industry</dt><dd>{project.industry}</dd></div><div><dt>Funding requirement</dt><dd>{project.funding_requirement}</dd></div><div className="review-description"><dt>Description</dt><dd>{project.project_description}</dd></div></dl>}</section>
