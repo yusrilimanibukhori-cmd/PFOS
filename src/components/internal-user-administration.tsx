@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { InternalWorkspaceNav } from '@/components/internal-workspace-nav';
 import { ArrowRight, ShieldCheck, Users } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -60,7 +61,7 @@ export function InternalUserAdministration() {
   if (!authorized) return <main className="company-page"><div className="topline"><div className="wrap top-inner"><span>PFOS · INTERNAL REVIEW</span><Link href="/review">Review queue <ArrowRight size={13}/></Link></div></div><div className="wrap company-page-wrap review-page-wrap"><div className="review-access-denied"><ShieldCheck size={22}/><h1>Administrator access required</h1><p>Only assigned administrators can view internal accounts or change role assignments.</p><Link className="button button-navy" href="/review">Back to review workspace <ArrowRight size={15}/></Link></div></div></main>;
 
   return <main className="company-page"><div className="topline"><div className="wrap top-inner"><span>PFOS · INTERNAL REVIEW</span><Link href="/#member">Member workspace <ArrowRight size={13}/></Link></div></div><div className="wrap company-page-wrap review-page-wrap">
-    <div className="review-nav"><Link href="/review">Review queue</Link><Link href="/review/pending">Pending reviews</Link><Link href="/review/meetings">Meetings</Link><Link href="/review/audit-logs">Audit logs</Link><Link className="selected" href="/review/users">User administration</Link></div>
+    <InternalWorkspaceNav role="administrator"/>
     <div className="company-heading"><div className="company-title-icon"><Users size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> ADMINISTRATION</div><h1>Internal users</h1><p>Assign a single internal role to registered PFOS user accounts.</p></div></div>
     <div className="internal-user-policy"><ShieldCheck size={15}/><span>Only administrators can manage roles. Changes take effect immediately and are checked again by the database.</span></div>
     {notice && <p className="notice-text internal-user-notice" role="status">{notice}</p>}

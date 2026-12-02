@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Building2, BriefcaseBusiness, ClipboardList, Copy, Handshake, LayoutDashboard, ShieldCheck, Pencil, Trash2, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { IntroducerDashboardAnalytics } from '@/components/introducer-dashboard-analytics';
@@ -17,10 +17,10 @@ type WorkspaceData = { referrals: Referral[]; companies: Company[]; projects: Pr
 const blankReferral = { company_name: '', country: '', industry: '', website: '', company_description: '', legal_entity_type: '', contact_person: '', position: '', email: '', phone_number: '' };
 const sections: { id: Section; label: string; href: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', href: '/introducer', icon: LayoutDashboard },
-  { id: 'companies', label: 'Introduced Companies', href: '/introducer/companies', icon: Building2 },
-  { id: 'projects', label: 'Introduced Projects', href: '/introducer/projects', icon: BriefcaseBusiness },
-  { id: 'applications', label: 'Introduced Applications', href: '/introducer/applications', icon: ClipboardList },
-  { id: 'referrals', label: 'Referral Tracking', href: '/introducer/referrals', icon: Handshake },
+  { id: 'referrals', label: 'Referrals', href: '/introducer/referrals', icon: Handshake },
+  { id: 'companies', label: 'Companies', href: '/introducer/companies', icon: Building2 },
+  { id: 'projects', label: 'Projects', href: '/introducer/projects', icon: BriefcaseBusiness },
+  { id: 'applications', label: 'Applications', href: '/introducer/applications', icon: ClipboardList },
 ];
 
 async function loadWorkspace(userId: string): Promise<WorkspaceData> {
@@ -42,6 +42,12 @@ async function loadWorkspace(userId: string): Promise<WorkspaceData> {
 
 function statusLabel(status: string) {
   return status.replaceAll('_', ' ');
+}
+
+function IntroducerWorkspaceNavigation() {
+  const pathname = usePathname();
+  const activeSection = sections.find(item => item.href === pathname || (item.href !== '/introducer' && pathname.startsWith(`${item.href}/`)))?.id ?? 'dashboard';
+  return <nav className="introducer-nav" aria-label="Capital Introducer Workspace">{sections.map(item => { const Icon = item.icon; return <Link key={item.id} href={item.href} className={activeSection === item.id ? 'selected' : ''}><Icon size={15}/>{item.label}</Link>; })}</nav>;
 }
 
 export function IntroducerWorkspace({ section }: { section: Section }) {
@@ -77,7 +83,7 @@ function WorkspaceContent({ section, userId }: { section: Section; userId: strin
   return <main className="company-page introducer-page"><div className="topline"><div className="wrap top-inner"><span>Independent project finance facilitation · Indonesia</span><Link href="/#member">Member workspace <ArrowRight size={13}/></Link></div></div><div className="wrap introducer-wrap">
     <Link className="company-back" href="/#member"><ArrowLeft size={14}/> Back to member dashboard</Link>
     <div className="introducer-heading"><div><div className="eyebrow dark"><span className="eyebrow-line"/> CAPITAL INTRODUCER WORKSPACE</div><h1>{title}</h1><p>Track only the companies and opportunities attributed to your introductions.</p></div><span className="introducer-readonly"><ShieldCheck size={14}/> View-only applicant records</span></div>
-    <nav className="introducer-nav" aria-label="Introducer workspace">{sections.map(item => { const Icon = item.icon; return <Link key={item.id} href={item.href} className={section === item.id ? 'selected' : ''}><Icon size={15}/>{item.label}</Link>; })}</nav>
+    <IntroducerWorkspaceNavigation/>
     {loading ? <div className="introducer-empty">Loading workspace records…</div> : <WorkspaceView section={section} data={data} userId={userId}/>}
     <p className="introducer-disclaimer">PFOS is an independent facilitation platform, not a bank, lender or funding provider. Application decisions remain with the applicant and authorised reviewers.</p>
   </div></main>;
@@ -251,7 +257,7 @@ export function IntroducerDetailGate({ children }: { children: React.ReactNode }
     });
   }, []);
   if (allowed === null) return <main className="company-state">Loading introducer workspace…</main>;
-  return allowed ? <main className="company-page introducer-page"><div className="topline"><div className="wrap top-inner"><span>Independent project finance facilitation · Indonesia</span><Link href="/introducer">Introducer workspace <ArrowRight size={13}/></Link></div></div><div className="wrap introducer-wrap">{children}</div></main> : <main className="company-state"><h2>Introducer access required</h2><p>Sign in with a Capital Introducer account to access this record.</p><Link className="button button-navy" href="/">Return to PFOS <ArrowRight size={14}/></Link></main>;
+  return allowed ? <main className="company-page introducer-page"><div className="topline"><div className="wrap top-inner"><span>Independent project finance facilitation · Indonesia</span><Link href="/introducer">Capital Introducer Workspace <ArrowRight size={13}/></Link></div></div><div className="wrap introducer-wrap"><IntroducerWorkspaceNavigation/>{children}</div></main> : <main className="company-state"><h2>Introducer access required</h2><p>Sign in with a Capital Introducer account to access this record.</p><Link className="button button-navy" href="/">Return to PFOS <ArrowRight size={14}/></Link></main>;
 }
 
 export function IntroducerReferralDetailPage() {
