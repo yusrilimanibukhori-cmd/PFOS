@@ -1,11 +1,13 @@
 'use client';
 
 import { ChangeEvent, useEffect, useRef, useState } from 'react';
-import { Download, Eye, FileText, Trash2, Upload } from 'lucide-react';
+import { Download, Eye, Trash2, Upload } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { BusinessRecordTable } from '@/components/business-record-table';
+import { documentColumns } from '@/lib/business-records';
 
 type Category = 'Corporate Documents' | 'Financial Documents' | 'Project Documents' | 'Legal Documents' | 'Supporting Documents';
-type DocumentRecord = { id: string; file_name: string; storage_path: string; category: Category; content_type: string; file_size: number; uploaded_at: string };
+type DocumentRecord = { id: string; user_id: string; file_name: string; storage_path: string; category: Category; content_type: string; file_size: number; uploaded_at: string; uploaded_by?: string };
 const categories: Category[] = ['Corporate Documents', 'Financial Documents', 'Project Documents', 'Legal Documents', 'Supporting Documents'];
 const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/plain']);
 const maxFileSize = 20 * 1024 * 1024;
@@ -21,8 +23,11 @@ export function FundingDocuments({ applicationId }: { applicationId: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   async function loadDocuments() {
-    const { data } = await supabase.from('funding_application_documents').select('id,file_name,storage_path,category,content_type,file_size,uploaded_at').eq('application_id', applicationId).order('uploaded_at', { ascending: false });
-    setDocuments((data ?? []) as DocumentRecord[]);
+    const { data } = await supabase.from('funding_application_documents').select('id,user_id,file_name,storage_path,category,content_type,file_size,uploaded_at').eq('application_id', applicationId).order('uploaded_at', { ascending: false });
+    const rows = (data ?? []) as DocumentRecord[];
+    const uploaderIds = [...new Set(rows.map(row => row.user_id))];
+    const { data: profiles } = uploaderIds.length ? await supabase.from('profiles').select('id,full_name').in('id', uploaderIds) : { data: [] };
+    setDocuments(rows.map(row => ({ ...row, uploaded_by: profiles?.find(profile => profile.id === row.user_id)?.full_name ?? undefined })));
   }
 
   useEffect(() => {
@@ -82,10 +87,7 @@ export function FundingDocuments({ applicationId }: { applicationId: string }) {
   return <section className="documents-section">
     <div className="documents-heading"><div><span className="dash-label">SECURE FILES</span><h2>Documents</h2><p>Upload and manage documents associated with this application.</p></div><div className="document-upload-tools"><label className="document-category"><span>Document category</span><select value={category} onChange={event => setCategory(event.target.value as Category)}>{categories.map(item => <option key={item}>{item}</option>)}</select></label><button className="button button-navy" onClick={() => inputRef.current?.click()} disabled={busy || !userId || loading}><Upload size={15}/>{busy ? 'Processing…' : 'Upload document'}</button><input ref={inputRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.txt" onChange={uploadDocument} hidden/></div></div>
     {notice && <p className="document-notice">{notice}</p>}
-    {loading ? <div className="documents-empty">Loading documents…</div> : <div className="document-categories">{categories.map(item => {
-      const items = documents.filter(document => document.category === item);
-      return <section className="document-category-group" key={item}><h3>{item}<span>{items.length}</span></h3>{items.length ? items.map(document => <article className="document-row" key={document.id}><div className="document-file-icon"><FileText size={17}/></div><div className="document-file-info"><b>{document.file_name}</b><small>{new Date(document.uploaded_at).toLocaleDateString()} · Uploaded by {uploadedBy || 'You'} · {(document.file_size / 1024 / 1024).toFixed(2)} MB</small></div><div className="document-actions"><button type="button" onClick={() => openDocument(document)} aria-label={`View ${document.file_name}`} title="View"><Eye size={15}/></button><button type="button" onClick={() => openDocument(document, true)} aria-label={`Download ${document.file_name}`} title="Download"><Download size={15}/></button><button type="button" onClick={() => deleteDocument(document)} disabled={busy} aria-label={`Delete ${document.file_name}`} title="Delete"><Trash2 size={15}/></button></div></article>) : <p className="document-category-empty">No documents in this category yet.</p>}</section>;
-    })}</div>}
+    {loading ? <div className="documents-empty">Loading documents…</div> : <BusinessRecordTable name="documents" columns={documentColumns} initialSort="uploaded" rows={documents.map(document => ({ key: document.id, values: { file: document.file_name, category: document.category, uploaded: document.uploaded_at, uploader: document.uploaded_by || (document.user_id === userId ? uploadedBy || 'You' : 'Applicant (name unavailable)'), size: (document.file_size / 1024 / 1024).toFixed(2) + ' MB' }, actions: <div className="document-actions"><button type="button" onClick={() => openDocument(document)} aria-label={`View ${document.file_name}`} title="View"><Eye size={15}/></button><button type="button" onClick={() => openDocument(document, true)} aria-label={`Download ${document.file_name}`} title="Download"><Download size={15}/></button><button type="button" onClick={() => deleteDocument(document)} disabled={busy} aria-label={`Delete ${document.file_name}`} title="Delete"><Trash2 size={15}/></button></div> }))}/>}
     <p className="documents-disclaimer">Upload only information appropriate for initial facilitation. Documents are private to your account and are not shared with capital providers unless you separately choose to share them.</p>
   </section>;
 }

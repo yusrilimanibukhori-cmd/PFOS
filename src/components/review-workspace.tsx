@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { InternalWorkspaceNav } from '@/components/internal-workspace-nav';
-import { ArrowLeft, ArrowRight, ClipboardCheck, Clock3, Search, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ClipboardCheck, Clock3, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { applicationStatusLabel } from '@/lib/application-status';
 import { ApplicationWorkflow } from '@/components/application-workflow';
@@ -11,10 +11,12 @@ import { MeetingPanel } from '@/components/meeting-management';
 import { ReviewerDocuments } from '@/components/reviewer-documents';
 import { ReviewerAssignment } from '@/components/reviewer-assignment';
 import { InternalDashboardOverview } from '@/components/internal-dashboard-overview';
+import { LiveApplicationBusinessSummary } from '@/components/application-business-summary';
+import { BusinessRecordTable, type BusinessRow } from '@/components/business-record-table';
+import { applicationColumns, loadBusinessApplications } from '@/lib/business-records';
 
 const workflowStatuses = ['draft', 'submitted', 'preliminary_review', 'document_verification', 'readiness_assessment', 'management_review', 'meeting_scheduled', 'due_diligence', 'funding_consideration', 'approved', 'rejected', 'on_hold'];
 type StaffRole = 'reviewer' | 'finance_manager' | 'administrator';
-type ApplicationRow = { id: string; application_number: string; status: string; created_at: string; user_id: string; project_id: string; projects: { project_name: string; industry: string; country: string }[] | null };
 type ReviewApplication = { id: string; application_number: string; status: string; created_at: string; user_id: string; project_id: string };
 type Project = { project_name: string; project_type: string; country: string; industry: string; funding_requirement: string; project_description: string; company_profile_id: string };
 type Company = { company_name: string; contact_person: string; position: string; email: string; phone_number: string };
@@ -42,23 +44,20 @@ function ReviewerGate({ render }: { render: (role: StaffRole) => React.ReactNode
 }
 
 export function ReviewQueue({ pendingOnly = false }: { pendingOnly?: boolean }) {
-  const [applications, setApplications] = useState<ApplicationRow[]>([]);
+  const [applications, setApplications] = useState<BusinessRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState('');
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    supabase.from('funding_applications').select('id,application_number,status,created_at,user_id,project_id,projects(project_name,industry,country)').order('created_at', { ascending: true }).then(({ data }) => {
-      setApplications((data ?? []) as ApplicationRow[]); setLoading(false);
-    });
+    let active = true;
+    loadBusinessApplications().then(rows => { if (active) setApplications(rows.map(row => ({ ...row, href: '/review/applications/' + row.key }))); }).catch(() => { if (active) setFailed(true); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
+  const rows = applications.filter(application => !pendingOnly || !['approved', 'rejected'].includes(application.values.status ?? ''));
   return <ReviewerGate render={role => <WorkspaceFrame>
     <InternalWorkspaceNav role={role}/>
     <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> INTERNAL REVIEW WORKSPACE</div><h1>{pendingOnly ? 'Pending reviews' : 'Review queue'}</h1><p>Review submitted funding applications and maintain accurate workflow records.</p></div></div>
     {!pendingOnly && <InternalDashboardOverview/>}
-    <div className="review-queue-tools"><span>{pendingOnly ? 'Applications awaiting a final decision' : 'All funding applications'}</span><label><Search size={14}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search application or project"/></label></div>
-    {loading ? <div className="projects-empty">Loading review queue…</div> : (() => {
-      const rows = applications.filter(application => (!pendingOnly || !['approved', 'rejected'].includes(application.status)) && `${application.application_number} ${application.projects?.[0]?.project_name ?? ''}`.toLowerCase().includes(query.toLowerCase()));
-      return rows.length ? <div className="applications-list">{rows.map(application => <Link className="application-row review-queue-row" href={`/review/applications/${application.id}`} key={application.id}><div><span className="application-number">{application.application_number}</span><b>{application.projects?.[0]?.project_name ?? 'Project application'}</b><small>{application.projects?.[0]?.industry ?? 'Industry not provided'} · {application.projects?.[0]?.country ?? 'Country not provided'} · Received {new Date(application.created_at).toLocaleDateString()}</small></div><span className={`application-status status-${application.status}`}>{applicationStatusLabel(application.status)}</span><ArrowRight size={15}/></Link>)}</div> : <div className="projects-empty"><b>No applications in this view</b><p>New applications will appear here as they are submitted.</p></div>;
-    })()}
+    {loading ? <div className="projects-empty">Loading review queue…</div> : failed ? <div className="projects-empty">Unable to load applications. Please refresh and try again.</div> : <BusinessRecordTable rows={rows} columns={applicationColumns} name="applications" initialSort="updated" emptyMessage="No applications in this view."/>}
   </WorkspaceFrame>} />;
 }
 
@@ -127,6 +126,7 @@ function ReviewApplicationContent({ role, application, project, company, notes, 
   return <WorkspaceFrame>
     <Link className="company-back" href="/review"><ArrowLeft size={14}/> Back to review queue</Link>
     <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> APPLICATION REVIEW · {role.replace('_', ' ').toUpperCase()}</div><h1>{application.application_number}</h1><p>{project?.project_name ?? 'Project details unavailable'} · Received {new Date(application.created_at).toLocaleDateString()}</p></div></div>
+    <LiveApplicationBusinessSummary applicationId={applicationId} status={application.status}/>
     <div className="review-status-editor"><label>Application status<select value={status} onChange={event => setStatus(event.target.value)}>{workflowStatuses.map(value => <option key={value} value={value}>{applicationStatusLabel(value)}</option>)}</select></label><button className="button button-navy" onClick={saveStatus} disabled={busy || status === application.status}>{busy ? 'Saving…' : 'Update status'}</button>{notice && <small>{notice}</small>}</div>
     <ReviewerAssignment applicationId={applicationId} role={role}/>
     <ApplicationWorkflow applicationId={applicationId} currentStatus={application.status}/><MeetingPanel applicationId={applicationId} canManage/>

@@ -6,13 +6,17 @@ import { useParams, usePathname } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Building2, BriefcaseBusiness, ClipboardList, Copy, Handshake, LayoutDashboard, ShieldCheck, Pencil, Trash2, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { IntroducerDashboardAnalytics } from '@/components/introducer-dashboard-analytics';
+import { LiveApplicationBusinessSummary } from '@/components/application-business-summary';
+import { BusinessRecordTable } from '@/components/business-record-table';
+import { applicationColumns, companyColumns, projectColumns } from '@/lib/business-records';
+import { RecordStatusBadge } from '@/components/record-status-badge';
 
 type Section = 'dashboard' | 'companies' | 'projects' | 'applications' | 'referrals';
 type Referral = { id: string; referral_code: string; company_name: string; country: string; industry: string; website: string | null; company_description: string; legal_entity_type: string; contact_person: string; position: string; email: string; phone_number: string; claimed_company_profile_id: string | null; referral_status: string; created_at: string; updated_at: string };
-type Company = { id: string; company_name: string };
-type Project = { id: string; company_profile_id: string; project_name: string; industry: string; country: string; project_status: string; created_at: string };
-type Application = { id: string; project_id: string; application_number: string; status: string; created_at: string };
-type WorkspaceData = { referrals: Referral[]; companies: Company[]; projects: Project[]; applications: Application[] };
+type Company = { id: string; company_name: string; industry: string; country: string; contact_person: string };
+type Project = { id: string; company_profile_id: string; project_name: string; industry: string; country: string; funding_requirement: string; project_status: string; created_at: string };
+type Application = { id: string; project_id: string; application_number: string; status: string; created_at: string; updated_at: string };
+type WorkspaceData = { referrals: Referral[]; companies: Company[]; projects: Project[]; applications: Application[]; introducerName?: string };
 
 const blankReferral = { company_name: '', country: '', industry: '', website: '', company_description: '', legal_entity_type: '', contact_person: '', position: '', email: '', phone_number: '' };
 const sections: { id: Section; label: string; href: string; icon: typeof LayoutDashboard }[] = [
@@ -24,20 +28,23 @@ const sections: { id: Section; label: string; href: string; icon: typeof LayoutD
 ];
 
 async function loadWorkspace(userId: string): Promise<WorkspaceData> {
-  const { data: referrals = [] } = await supabase.from('company_referrals').select('*').eq('introduced_by', userId).order('created_at', { ascending: false });
+  const [{ data: referrals = [] }, { data: introducer }] = await Promise.all([
+    supabase.from('company_referrals').select('*').eq('introduced_by', userId).order('created_at', { ascending: false }),
+    supabase.from('profiles').select('full_name').eq('id', userId).maybeSingle(),
+  ]);
   const companyIds = (referrals as Referral[]).map(referral => referral.claimed_company_profile_id).filter((id): id is string => Boolean(id));
   if (!companyIds.length) return { referrals: referrals as Referral[], companies: [], projects: [], applications: [] };
   const [{ data: companies = [] }, { data: projects = [] }] = await Promise.all([
-    supabase.from('company_profiles').select('id,company_name').in('id', companyIds),
-    supabase.from('projects').select('id,company_profile_id,project_name,industry,country,project_status,created_at').in('company_profile_id', companyIds).order('created_at', { ascending: false }),
+    supabase.from('company_profiles').select('id,company_name,industry,country,contact_person').in('id', companyIds),
+    supabase.from('projects').select('id,company_profile_id,project_name,industry,country,funding_requirement,project_status,created_at').in('company_profile_id', companyIds).order('created_at', { ascending: false }),
   ]);
   const projectIds = (projects as Project[]).map(project => project.id);
   let applications: Application[] = [];
   if (projectIds.length) {
-    const { data = [] } = await supabase.from('funding_applications').select('id,project_id,application_number,status,created_at').in('project_id', projectIds).order('created_at', { ascending: false });
+    const { data = [] } = await supabase.from('funding_applications').select('id,project_id,application_number,status,created_at,updated_at').in('project_id', projectIds).order('created_at', { ascending: false });
     applications = data as Application[];
   }
-  return { referrals: referrals as Referral[], companies: companies as Company[], projects: projects as Project[], applications };
+  return { referrals: referrals as Referral[], companies: companies as Company[], projects: projects as Project[], applications, introducerName: introducer?.full_name ?? undefined };
 }
 
 function statusLabel(status: string) {
@@ -151,27 +158,27 @@ function CompaniesView({ data, userId }: { data: WorkspaceData; userId: string }
     </section>
     <section className="introducer-panel">
       <div className="introducer-panel-head"><div><span className="dash-label">YOUR INTRODUCTIONS</span><h2>Introduced companies</h2></div><span className="introducer-count">{data.referrals.length} referrals</span></div>
-      {data.referrals.length ? data.referrals.map(referral => <article className="introduced-company-row" key={referral.id}>
-        <div className="introduced-company-main"><span className="company-card-icon"><Building2 size={17}/></span><div><b>{referral.company_name}</b><small>{referral.industry} · {referral.country}</small><small>Registered {new Date(referral.created_at).toLocaleDateString()}</small></div></div>
-        <div className="introducer-row-end"><StatusPill status={referral.referral_status}/><button type="button" className="referral-code-button" onClick={() => copyCode(referral)}><Copy size={13}/>{copied === referral.id ? 'Copied' : referral.referral_code}</button><button type="button" className="referral-code-button" onClick={() => editReferral(referral)} aria-label="Edit referral" title="Edit referral"><Pencil size={13}/></button>{referral.claimed_company_profile_id === null && referral.referral_status === 'registered' && <button type="button" className="referral-code-button referral-delete-button" onClick={() => deleteReferral(referral)} disabled={deletingId === referral.id} aria-label="Delete referral" title="Delete unlinked referral"><Trash2 size={13}/></button>}<Link href={'/introducer/referrals/' + referral.id} aria-label="Track referral"><ArrowRight size={15}/></Link></div>
-      </article>) : <EmptyState title="No company referrals yet" copy="Add a company above to generate a referral code for the applicant."/>}
+      <BusinessRecordTable name="companies" columns={[...companyColumns, { key: 'status', label: 'Referral Status', kind: 'status', filter: true }]} rows={data.referrals.map(referral => {
+        const company = data.companies.find(company => company.id === referral.claimed_company_profile_id);
+        return { key: referral.id, href: '/introducer/referrals/' + referral.id, values: { company: company?.company_name ?? referral.company_name, industry: company?.industry ?? referral.industry, country: company?.country ?? referral.country, contact: company?.contact_person ?? referral.contact_person, status: referral.referral_status }, actions: <div className="introducer-row-end"><button type="button" className="referral-code-button" onClick={() => copyCode(referral)}><Copy size={13}/>{copied === referral.id ? 'Copied' : referral.referral_code}</button><button type="button" className="referral-code-button" onClick={() => editReferral(referral)} aria-label="Edit referral" title="Edit referral"><Pencil size={13}/></button>{referral.claimed_company_profile_id === null && referral.referral_status === 'registered' && <button type="button" className="referral-code-button referral-delete-button" onClick={() => deleteReferral(referral)} disabled={deletingId === referral.id} aria-label="Delete referral" title="Delete unlinked referral"><Trash2 size={13}/></button>}</div> };
+      })} emptyMessage="Add a company referral above to generate a referral code for the applicant."/>
     </section>
   </>;
 }
 
 function ProjectsView({ data }: { data: WorkspaceData }) {
-  const companyNames = new Map(data.companies.map(company => [company.id, company.company_name]));
-  return <section className="introducer-panel"><div className="introducer-panel-head"><div><span className="dash-label">VIEW ONLY</span><h2>Introduced projects</h2></div><span className="introducer-count">{data.projects.length} projects</span></div>{data.projects.length ? data.projects.map(project => <article className="introduced-record-row" key={project.id}><div><b>{project.project_name}</b><small>{companyNames.get(project.company_profile_id) ?? 'Introduced company'} · {project.industry} · {project.country}</small><small>Submitted {new Date(project.created_at).toLocaleDateString()}</small></div><StatusPill status={project.project_status}/></article>) : <EmptyState title="No linked projects yet" copy="Projects appear here after an applicant connects their company profile using your referral code." link="/introducer/companies" action="View company referrals"/>}</section>;
+  const companies = new Map(data.companies.map(company => [company.id, company.company_name]));
+  return <section className="introducer-panel"><div className="introducer-panel-head"><div><span className="dash-label">VIEW ONLY</span><h2>Introduced projects</h2></div><span className="introducer-count">{data.projects.length} projects</span></div><BusinessRecordTable name="projects" columns={projectColumns} rows={data.projects.map(project => ({ key: project.id, values: { project: project.project_name, company: companies.get(project.company_profile_id), industry: project.industry, country: project.country, funding: project.funding_requirement, status: project.project_status } }))} emptyMessage="Projects appear after an applicant links their company with your referral."/></section>;
 }
 
 function ApplicationsView({ data }: { data: WorkspaceData }) {
   const projects = new Map(data.projects.map(project => [project.id, project]));
   const companies = new Map(data.companies.map(company => [company.id, company.company_name]));
-  return <section className="introducer-panel"><div className="introducer-panel-head"><div><span className="dash-label">PROGRESS MONITORING · VIEW ONLY</span><h2>Introduced applications</h2></div><span className="introducer-count">{data.applications.length} applications</span></div><p className="introducer-help">Application records remain owned and managed by their applicants. This view shows application identifiers and status progress only.</p>{data.applications.length ? data.applications.map(application => { const project = projects.get(application.project_id); return <Link className="introduced-record-row application-record" key={application.id} href={`/introducer/applications/${application.id}`}><div><b>{application.application_number}</b><small>{project?.project_name ?? 'Introduced project'} · {project ? companies.get(project.company_profile_id) ?? 'Introduced company' : 'Introduced company'}</small><small>Updated {new Date(application.created_at).toLocaleDateString()}</small></div><StatusPill status={application.status}/><ArrowRight size={15}/></Link>; }) : <EmptyState title="No applications yet" copy="When an introduced company submits an application, its status will appear here." link="/introducer/projects" action="View introduced projects"/>}</section>;
+  return <section className="introducer-panel"><div className="introducer-panel-head"><div><span className="dash-label">PROGRESS MONITORING · VIEW ONLY</span><h2>Introduced applications</h2></div><span className="introducer-count">{data.applications.length} applications</span></div><p className="introducer-help mb-4">Applications remain owned and managed by their applicants.</p><BusinessRecordTable name="applications" columns={applicationColumns} initialSort="updated" rows={data.applications.map(application => { const project = projects.get(application.project_id); return { key: application.id, href: '/introducer/applications/' + application.id, values: { number: application.application_number, company: project ? companies.get(project.company_profile_id) : undefined, project: project?.project_name, introducer: data.introducerName ?? 'Name not available', industry: project?.industry, funding: project?.funding_requirement, status: application.status, updated: application.updated_at ?? application.created_at } }; })} emptyMessage="Referred application progress will appear after an applicant submits."/></section>;
 }
 
 function ReferralsView({ data }: { data: WorkspaceData }) {
-  return <section className="introducer-panel"><div className="introducer-panel-head"><div><span className="dash-label">REFERRAL PIPELINE</span><h2>Referral tracking</h2></div><span className="introducer-count">{data.referrals.length} referrals</span></div>{data.referrals.length ? data.referrals.map(referral => <ReferralRow key={referral.id} referral={referral}/>) : <EmptyState title="Nothing to track yet" copy="Register your first company referral to follow its progress." link="/introducer/companies" action="Register a company"/>}</section>;
+  return <section className="introducer-panel"><div className="introducer-panel-head"><div><span className="dash-label">REFERRAL PIPELINE</span><h2>Referral tracking</h2></div><span className="introducer-count">{data.referrals.length} referrals</span></div><BusinessRecordTable name="referrals" columns={[...companyColumns, { key: 'status', label: 'Referral Status', kind: 'status', filter: true }, { key: 'updated', label: 'Last Updated', kind: 'date' }]} initialSort="updated" rows={data.referrals.map(referral => ({ key: referral.id, href: '/introducer/referrals/' + referral.id, values: { company: referral.company_name, industry: referral.industry, country: referral.country, contact: referral.contact_person, status: referral.referral_status, updated: referral.updated_at } }))} emptyMessage="Register your first company referral to follow its progress."/></section>;
 }
 
 function ReferralRow({ referral }: { referral: Referral }) {
@@ -179,7 +186,7 @@ function ReferralRow({ referral }: { referral: Referral }) {
 }
 
 function StatusPill({ status }: { status: string }) {
-  return <span className="introducer-status">{statusLabel(status)}</span>;
+  return <RecordStatusBadge status={status}/>;
 }
 
 function EmptyState({ title, copy, link, action }: { title: string; copy: string; link?: string; action?: string }) {
@@ -210,7 +217,7 @@ export function IntroducerReferralDetail() {
   const projects = data.projects.filter(project => project.company_profile_id === companyId);
   const projectIds = new Set(projects.map(project => project.id));
   const applications = data.applications.filter(application => projectIds.has(application.project_id));
-  return <div className="introducer-panel referral-detail"><Link className="company-back" href="/introducer/referrals"><ArrowLeft size={14}/> Back to referral tracking</Link><div className="introducer-panel-head"><div><span className="dash-label">REFERRAL STATUS</span><h2>{referral.company_name}</h2></div><StatusPill status={referral.referral_status}/></div><div className="referral-detail-grid"><div><small>REFERRAL CODE</small><b>{referral.referral_code}</b></div><div><small>INDUSTRY</small><b>{referral.industry}</b></div><div><small>COUNTRY</small><b>{referral.country}</b></div><div><small>REGISTERED</small><b>{new Date(referral.created_at).toLocaleDateString()}</b></div><div><small>PRIMARY CONTACT</small><b>{referral.contact_person} · {referral.position}</b></div><div><small>CONTACT EMAIL</small><b>{referral.email}</b></div></div><div className="referral-progress"><div className="dash-label">PROGRESS</div><div className="referral-progress-steps">{['registered','company_linked','project_introduced','application_submitted'].map((status, index) => { const current = ['registered','company_linked','project_introduced','application_submitted'].indexOf(referral.referral_status); return <div className={index <= current ? 'complete' : ''} key={status}><span>{index + 1}</span>{statusLabel(status)}</div>; })}</div></div><div className="referral-detail-lists"><div><h3>Introduced projects <span>{projects.length}</span></h3>{projects.length ? projects.map(project => <div className="introduced-record-row" key={project.id}><div><b>{project.project_name}</b><small>{project.industry} · {project.country}</small></div><StatusPill status={project.project_status}/></div>) : <p className="introducer-help">Projects appear when the applicant submits one.</p>}</div><div><h3>Introduced applications <span>{applications.length}</span></h3>{applications.length ? applications.map(application => <Link className="introduced-record-row application-record" key={application.id} href={`/introducer/applications/${application.id}`}><div><b>{application.application_number}</b><small>{projects.find(project => project.id === application.project_id)?.project_name}</small></div><StatusPill status={application.status}/></Link>) : <p className="introducer-help">Application progress appears when the applicant submits an application.</p>}</div></div></div>;
+  return <div className="introducer-panel referral-detail"><Link className="company-back" href="/introducer/referrals"><ArrowLeft size={14}/> Back to referral tracking</Link><div className="introducer-panel-head"><div><span className="dash-label">REFERRAL STATUS</span><h2>{referral.company_name}</h2></div><StatusPill status={referral.referral_status}/></div><div className="referral-detail-grid"><div><small>REFERRAL CODE</small><b>{referral.referral_code}</b></div><div><small>INDUSTRY</small><b>{referral.industry}</b></div><div><small>COUNTRY</small><b>{referral.country}</b></div><div><small>REGISTERED</small><b>{new Date(referral.created_at).toLocaleDateString()}</b></div><div><small>PRIMARY CONTACT</small><b>{referral.contact_person} · {referral.position}</b></div><div><small>CONTACT EMAIL</small><b>{referral.email}</b></div></div><div className="referral-progress"><div className="dash-label">PROGRESS</div><div className="referral-progress-steps">{['registered','company_linked','project_introduced','application_submitted'].map((status, index) => { const current = ['registered','company_linked','project_introduced','application_submitted'].indexOf(referral.referral_status); return <div className={index <= current ? 'complete' : ''} key={status}><span>{index + 1}</span>{statusLabel(status)}</div>; })}</div></div><div className="referral-detail-lists"><div><h3>Introduced projects <span>{projects.length}</span></h3><BusinessRecordTable name="projects" columns={projectColumns} rows={projects.map(project => ({ key: project.id, values: { project: project.project_name, company: data.companies.find(company => company.id === project.company_profile_id)?.company_name ?? referral.company_name, industry: project.industry, country: project.country, funding: project.funding_requirement, status: project.project_status } }))}/></div><div><h3>Introduced applications <span>{applications.length}</span></h3><BusinessRecordTable name="applications" columns={applicationColumns} initialSort="updated" rows={applications.map(application => { const project = projects.find(project => project.id === application.project_id); return { key: application.id, href: '/introducer/applications/' + application.id, values: { number: application.application_number, company: referral.company_name, project: project?.project_name, introducer: data.introducerName ?? 'Name not available', industry: project?.industry, funding: project?.funding_requirement, status: application.status, updated: application.updated_at ?? application.created_at } }; })}/></div></div></div>;
 }
 
 export function IntroducerApplicationDetail() {
@@ -224,14 +231,14 @@ export function IntroducerApplicationDetail() {
     let alive = true;
     async function load() {
       const [appResult, historyResult] = await Promise.all([
-        supabase.from('funding_applications').select('id,project_id,application_number,status,created_at').eq('id', params.id).maybeSingle(),
+        supabase.from('funding_applications').select('id,project_id,application_number,status,created_at,updated_at').eq('id', params.id).maybeSingle(),
         supabase.from('funding_application_status_history').select('status,changed_at').eq('application_id', params.id).order('changed_at', { ascending: false }),
       ]);
       if (!alive) return;
       const app = appResult.data as Application | null;
       setApplication(app); setHistory((historyResult.data ?? []) as { status: string; changed_at: string }[]);
       if (app) {
-        const { data: projectData } = await supabase.from('projects').select('id,company_profile_id,project_name,industry,country,project_status,created_at').eq('id', app.project_id).maybeSingle();
+        const { data: projectData } = await supabase.from('projects').select('id,company_profile_id,project_name,industry,country,funding_requirement,project_status,created_at').eq('id', app.project_id).maybeSingle();
         if (projectData && alive) {
           setProject(projectData as Project);
           const { data: companyData } = await supabase.from('company_profiles').select('company_name').eq('id', projectData.company_profile_id).maybeSingle();
@@ -244,7 +251,7 @@ export function IntroducerApplicationDetail() {
   }, [params.id]);
   if (loading) return <div className="company-state">Loading application progress…</div>;
   if (!application || !project) return <div className="company-state"><h2>Application not found</h2><p>This application is not available in your introduced records.</p><Link className="button button-navy" href="/introducer/applications">Back to applications <ArrowRight size={14}/></Link></div>;
-  return <div className="introducer-panel referral-detail"><Link className="company-back" href="/introducer/applications"><ArrowLeft size={14}/> Back to introduced applications</Link><div className="introducer-panel-head"><div><span className="dash-label">APPLICATION PROGRESS · VIEW ONLY</span><h2>{application.application_number}</h2><p>{project.project_name} · {companyName}</p></div><StatusPill status={application.status}/></div><div className="referral-detail-grid"><div><small>APPLICATION STATUS</small><b>{statusLabel(application.status)}</b></div><div><small>PROJECT STATUS</small><b>{statusLabel(project.project_status)}</b></div><div><small>SUBMITTED</small><b>{new Date(application.created_at).toLocaleDateString()}</b></div><div><small>COMPANY</small><b>{companyName}</b></div></div><div className="referral-progress"><div className="dash-label">APPLICATION WORKFLOW</div><div className="introducer-history">{history.length ? history.map((event, index) => <div key={`${event.changed_at}-${index}`}><span/><div><b>{statusLabel(event.status)}</b><small>{new Date(event.changed_at).toLocaleString()}</small></div></div>) : <p className="introducer-help">No progress updates have been recorded yet.</p>}</div></div><p className="introducer-help">This is a read-only status view. Application records, submissions and decisions remain under the applicant’s ownership and authorised reviewer controls.</p></div>;
+  return <div className="introducer-panel referral-detail"><Link className="company-back" href="/introducer/applications"><ArrowLeft size={14}/> Back to introduced applications</Link><div className="introducer-panel-head"><div><span className="dash-label">APPLICATION PROGRESS · VIEW ONLY</span><h2>{application.application_number}</h2><p>{project.project_name} · {companyName}</p></div><StatusPill status={application.status}/></div><LiveApplicationBusinessSummary applicationId={application.id} status={application.status}/><div className="referral-detail-grid"><div><small>APPLICATION STATUS</small><b>{statusLabel(application.status)}</b></div><div><small>PROJECT STATUS</small><b>{statusLabel(project.project_status)}</b></div><div><small>SUBMITTED</small><b>{new Date(application.created_at).toLocaleDateString()}</b></div><div><small>COMPANY</small><b>{companyName}</b></div></div><div className="referral-progress"><div className="dash-label">APPLICATION WORKFLOW</div><div className="introducer-history">{history.length ? history.map((event, index) => <div key={`${event.changed_at}-${index}`}><span/><div><b>{statusLabel(event.status)}</b><small>{new Date(event.changed_at).toLocaleString()}</small></div></div>) : <p className="introducer-help">No progress updates have been recorded yet.</p>}</div></div><p className="introducer-help">This is a read-only status view. Application records, submissions and decisions remain under the applicant’s ownership and authorised reviewer controls.</p></div>;
 }
 
 export function IntroducerDetailGate({ children }: { children: React.ReactNode }) {

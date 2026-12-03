@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Download, Eye, FileText } from 'lucide-react';
+import { Download, Eye } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { BusinessRecordTable } from '@/components/business-record-table';
+import { documentColumns } from '@/lib/business-records';
 
-type ReviewerDocument = { id: string; file_name: string; storage_path: string; category: string; content_type: string; file_size: number; uploaded_at: string };
+type ReviewerDocument = { id: string; user_id: string; file_name: string; storage_path: string; category: string; content_type: string; file_size: number; uploaded_at: string; uploaded_by?: string };
 
 export function ReviewerDocuments({ applicationId }: { applicationId: string }) {
   const [documents, setDocuments] = useState<ReviewerDocument[]>([]);
@@ -12,9 +14,14 @@ export function ReviewerDocuments({ applicationId }: { applicationId: string }) 
   const [notice, setNotice] = useState('');
   useEffect(() => {
     let alive = true;
-    supabase.from('funding_application_documents').select('id,file_name,storage_path,category,content_type,file_size,uploaded_at').eq('application_id', applicationId).order('uploaded_at', { ascending: false }).then(({ data }) => {
-      if (alive) { setDocuments((data ?? []) as ReviewerDocument[]); setLoading(false); }
-    });
+    async function load() {
+      const { data } = await supabase.from('funding_application_documents').select('id,user_id,file_name,storage_path,category,content_type,file_size,uploaded_at').eq('application_id', applicationId).order('uploaded_at', { ascending: false });
+      const rows = (data ?? []) as ReviewerDocument[];
+      const userIds = [...new Set(rows.map(row => row.user_id))];
+      const { data: profiles } = userIds.length ? await supabase.from('profiles').select('id,full_name').in('id', userIds) : { data: [] };
+      if (alive) { setDocuments(rows.map(row => ({ ...row, uploaded_by: profiles?.find(profile => profile.id === row.user_id)?.full_name || 'Applicant (name unavailable)' }))); setLoading(false); }
+    }
+    load();
     return () => { alive = false; };
   }, [applicationId]);
 
@@ -35,7 +42,7 @@ export function ReviewerDocuments({ applicationId }: { applicationId: string }) 
   return <section className="documents-section reviewer-documents" id="review-documents">
     <div className="documents-heading"><div><span className="dash-label">APPLICANT FILES · READ ONLY</span><h2>Documents</h2><p>Uploaded application files are available for review and download. Applicant-owned files cannot be changed here.</p></div></div>
     {notice && <p className="document-notice">{notice}</p>}
-    {loading ? <div className="documents-empty">Loading application documents…</div> : documents.length ? <div className="document-categories">{documents.map(document => <article className="document-row" key={document.id}><div className="document-file-icon"><FileText size={17}/></div><div className="document-file-info"><b>{document.file_name}</b><small>{document.category} · {new Date(document.uploaded_at).toLocaleDateString()} · {(document.file_size / 1024 / 1024).toFixed(2)} MB</small></div><div className="document-actions"><button type="button" onClick={() => openDocument(document)} aria-label={`View ${document.file_name}`} title="View document"><Eye size={15}/></button><button type="button" onClick={() => openDocument(document, true)} aria-label={`Download ${document.file_name}`} title="Download document"><Download size={15}/></button></div></article>)}</div> : <div className="documents-empty">No documents have been uploaded for this application.</div>}
+    {loading ? <div className="documents-empty">Loading application documents…</div> : <BusinessRecordTable name="documents" columns={documentColumns} initialSort="uploaded" rows={documents.map(document => ({ key: document.id, values: { file: document.file_name, category: document.category, uploaded: document.uploaded_at, uploader: document.uploaded_by, size: (document.file_size / 1024 / 1024).toFixed(2) + ' MB' }, actions: <div className="document-actions"><button type="button" onClick={() => openDocument(document)} aria-label={`View ${document.file_name}`} title="View document"><Eye size={15}/></button><button type="button" onClick={() => openDocument(document, true)} aria-label={`Download ${document.file_name}`} title="Download document"><Download size={15}/></button></div> }))}/>}
     <p className="documents-disclaimer">Access is restricted to Internal Reviewers, Finance Managers, and Administrators. This section does not provide upload, replacement, or deletion controls.</p>
   </section>;
 }

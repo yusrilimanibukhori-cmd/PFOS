@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Clock3, Workflow } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { RecordStatusBadge } from '@/components/record-status-badge';
 
 const statuses = [
   ['draft', 'Draft'],
@@ -33,7 +34,7 @@ export function ApplicationWorkflow({ applicationId, currentStatus }: { applicat
   const activeIndex = statuses.findIndex(([value]) => value === currentStatus);
   const currentLabel = statuses.find(([value]) => value === currentStatus)?.[1] ?? currentStatus;
   return <section className="workflow-section">
-    <div className="workflow-heading"><div className="workflow-heading-icon"><Workflow size={18}/></div><div><span className="dash-label">APPLICATION PROGRESS</span><h2>Workflow tracking</h2></div><span className={`application-status status-${currentStatus}`}>{currentLabel}</span></div>
+    <div className="workflow-heading"><div className="workflow-heading-icon"><Workflow size={18}/></div><div><span className="dash-label">APPLICATION PROGRESS</span><h2>Workflow tracking</h2></div><RecordStatusBadge status={currentStatus}/></div>
     <div className="workflow-steps" aria-label={`Current application status: ${currentLabel}`}>
       {statuses.map(([value, label], index) => {
         const isCurrent = value === currentStatus;

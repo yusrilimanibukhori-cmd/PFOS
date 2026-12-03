@@ -73,6 +73,7 @@ export function CompanyProfileForm() {
       <div className="wrap company-page-wrap">
         <Link className="company-back" href="/#member"><ArrowLeft size={14}/> Back to dashboard</Link>
         <div className="company-heading"><div className="company-title-icon"><Building2 size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> COMPANY PROFILE</div><h1>Organisation details</h1><p>Provide basic information about your company and primary contact. You can update these details later.</p></div></div>
+        {values.company_name && <dl className="mb-5 grid gap-4 rounded-2xl border border-[var(--line)] bg-white p-5 sm:grid-cols-2">{[['Company Name', values.company_name], ['Industry', values.industry], ['Country', values.country], ['Contact Person', values.contact_person]].map(([label, value]) => <div key={label}><dt className="mb-1 text-xs text-[var(--muted)]">{label}</dt><dd className="text-sm font-medium text-[var(--navy)]">{value || 'Not provided'}</dd></div>)}</dl>}
         <form className="company-form" onSubmit={saveProfile}>
           <div className="company-form-grid">
             {fields.map(field => <label className={field.wide ? 'company-field wide' : 'company-field'} key={field.name}>{field.label}<input type={field.type ?? 'text'} required={field.required} value={values[field.name]} onChange={event => setValues({ ...values, [field.name]: event.target.value })} placeholder={field.placeholder}/></label>)}
