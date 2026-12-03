@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 type StaffRole = 'reviewer' | 'finance_manager' | 'administrator';
 
 const links = [
+  { href: '/review/control-tower', label: 'Control Tower', matches: (path: string) => path === '/review/control-tower' },
   { href: '/review', label: 'Review Queue', matches: (path: string) => path === '/review' || path.startsWith('/review/applications/') },
   { href: '/review/pending', label: 'Pending Reviews', matches: (path: string) => path === '/review/pending' },
   { href: '/review/meetings', label: 'Meetings', matches: (path: string) => path === '/review/meetings' },
@@ -20,6 +21,6 @@ export function InternalWorkspaceNav({ role }: { role: StaffRole }) {
   const pathname = usePathname();
   return <nav className="workspace-navigation internal-workspace-navigation" aria-label="Internal Workspace">
     <span className="workspace-navigation-title">Internal Workspace</span>
-    <div className="review-nav">{links.filter(item => !['/review/users', '/review/demo-data'].includes(item.href) || role === 'administrator').map(item => <Link key={item.href} className={item.matches(pathname) ? 'selected' : ''} href={item.href}>{item.label}</Link>)}</div>
+    <div className="review-nav">{links.filter(item => !['/review/control-tower', '/review/users', '/review/demo-data'].includes(item.href) || role === 'administrator').map(item => <Link key={item.href} className={item.matches(pathname) ? 'selected' : ''} href={item.href}>{item.label}</Link>)}</div>
   </nav>;
 }
