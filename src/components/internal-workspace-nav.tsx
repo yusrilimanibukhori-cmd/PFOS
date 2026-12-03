@@ -12,12 +12,13 @@ const links = [
   { href: '/review/leads', label: 'Leads', matches: (path: string) => path === '/review/leads' },
   { href: '/review/audit-logs', label: 'Audit Logs', matches: (path: string) => path === '/review/audit-logs' },
   { href: '/review/users', label: 'Users', matches: (path: string) => path === '/review/users' },
+  { href: '/review/demo-data', label: 'Demo Data', matches: (path: string) => path === '/review/demo-data' },
 ];
 
 export function InternalWorkspaceNav({ role }: { role: StaffRole }) {
   const pathname = usePathname();
   return <nav className="workspace-navigation internal-workspace-navigation" aria-label="Internal Workspace">
     <span className="workspace-navigation-title">Internal Workspace</span>
-    <div className="review-nav">{links.filter(item => item.href !== '/review/users' || role === 'administrator').map(item => <Link key={item.href} className={item.matches(pathname) ? 'selected' : ''} href={item.href}>{item.label}</Link>)}</div>
+    <div className="review-nav">{links.filter(item => !['/review/users', '/review/demo-data'].includes(item.href) || role === 'administrator').map(item => <Link key={item.href} className={item.matches(pathname) ? 'selected' : ''} href={item.href}>{item.label}</Link>)}</div>
   </nav>;
 }
