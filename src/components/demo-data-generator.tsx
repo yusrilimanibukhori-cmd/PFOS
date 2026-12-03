@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { createDemoPreview, demoCounts, demoGroups, type DemoRecord } from '@/lib/demo-data';
 import { InternalWorkspaceNav } from '@/components/internal-workspace-nav';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DemoRecordsTable } from '@/components/demo-records-table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 function label(value: string) { return value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase()); }
@@ -92,10 +92,6 @@ export function DemoDataGenerator() {
     {notice && <p role="status" className="mb-5 rounded-xl border border-[var(--line)] bg-white p-4 text-sm text-[var(--ink)]">{notice}</p>}
     <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">{demoGroups.map((group, index) => <div className="rounded-xl border border-[var(--line)] bg-white p-4" key={group}><span className="text-xs text-[var(--muted)]">{label(group)}</span><div className="mt-1 text-2xl font-semibold text-[var(--navy)]">{demoCounts[index]}</div></div>)}</div>
     <div className="mb-5"><h2 className="text-xl font-semibold text-[var(--navy)]">{batch ? 'Generated Demo Data' : 'Preview — exact records to be created'}</h2><p className="mt-2 text-sm text-[var(--muted)]">{batch ? `Saved ${new Date(batch.created_at).toLocaleString()}. Delete this batch before generating another.` : 'Review all 100 records below. Random associations and timestamps are fixed in this preview until you refresh it.'}</p></div>
-    {loading ? <p className="py-8 text-[var(--muted)]">Loading demo workspace…</p> : demoGroups.map(group => {
-      const rows = records.filter(record => record.entity_type === group).sort((a, b) => a.record_data.record_key.localeCompare(b.record_data.record_key, undefined, { numeric: true }));
-      const columns = Array.from(new Set(rows.flatMap(row => Object.keys(row.record_data))));
-      return <section className="mb-6 overflow-hidden rounded-2xl border border-[var(--line)] bg-white" key={group}><div className="flex items-center justify-between gap-3 border-b border-[var(--line)] p-4"><h3 className="font-semibold text-[var(--navy)]">{label(group)} <span className="ml-2 text-xs font-normal text-[var(--muted)]">{rows.length} records</span></h3><span className="rounded-full bg-amber-100 px-3 py-1 text-[10px] font-semibold text-amber-900">DEMO DATA</span></div><Table className="text-xs"><TableHeader className="bg-[var(--paper)]"><TableRow>{columns.map(column => <TableHead className="whitespace-nowrap text-[var(--ink)]" key={column}>{label(column)}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map(row => <TableRow className="hover:bg-amber-50/50" key={row.record_data.record_key}>{columns.map(column => <TableCell className="min-w-28 max-w-xs align-top leading-relaxed text-[var(--ink)]" key={column}>{row.record_data[column] ?? '—'}</TableCell>)}</TableRow>)}</TableBody></Table></section>;
-    })}
+    {loading ? <p className="py-8 text-[var(--muted)]">Loading demo workspace…</p> : demoGroups.map(group => <DemoRecordsTable key={group} group={group} records={records}/>)}
   </div></main>;
 }
