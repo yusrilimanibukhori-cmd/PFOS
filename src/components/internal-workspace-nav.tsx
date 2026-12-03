@@ -13,6 +13,7 @@ const links = [
   { href: '/review/audit-logs', label: 'Audit Logs', matches: (path: string) => path === '/review/audit-logs' },
   { href: '/review/users', label: 'Users', matches: (path: string) => path === '/review/users' },
   { href: '/review/demo-data', label: 'Demo Data', matches: (path: string) => path === '/review/demo-data' },
+  { href: '/review/diagnostics', label: 'Access Diagnostics', matches: (path: string) => path === '/review/diagnostics' },
 ];
 
 export function InternalWorkspaceNav({ role }: { role: StaffRole }) {
