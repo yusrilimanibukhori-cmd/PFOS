@@ -4,28 +4,11 @@ import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Building2, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-
-type CompanyProfile = {
-  company_name: string; country: string; industry: string; website: string; company_description: string;
-  legal_entity_type: string; contact_person: string; position: string; email: string; phone_number: string;
-};
-const fields: { name: keyof CompanyProfile; label: string; placeholder: string; required?: boolean; type?: string; wide?: boolean }[] = [
-  { name: 'company_name', label: 'Company Name', placeholder: 'Registered or operating name', required: true },
-  { name: 'country', label: 'Country', placeholder: 'Country of registration or operation', required: true },
-  { name: 'industry', label: 'Industry', placeholder: 'e.g. Renewable energy, infrastructure', required: true },
-  { name: 'website', label: 'Website', placeholder: 'https://example.com', type: 'url' },
-  { name: 'legal_entity_type', label: 'Legal Entity Type', placeholder: 'e.g. Limited liability company', required: true },
-  { name: 'contact_person', label: 'Contact Person', placeholder: 'Full name', required: true },
-  { name: 'position', label: 'Position', placeholder: 'Role or title', required: true },
-  { name: 'email', label: 'Email', placeholder: 'name@company.com', required: true, type: 'email' },
-  { name: 'phone_number', label: 'Phone Number', placeholder: 'Include country code', required: true, type: 'tel' },
-  { name: 'company_description', label: 'Company Description', placeholder: 'Briefly describe the organisation and its activities', required: true, wide: true },
-];
-const emptyProfile: CompanyProfile = { company_name: '', country: '', industry: '', website: '', company_description: '', legal_entity_type: '', contact_person: '', position: '', email: '', phone_number: '' };
+import { CompanyProfileFields, emptyCompanyProfile, type CompanyProfileValues } from '@/components/company-profile-fields';
 
 export function CompanyProfileForm() {
   const [userId, setUserId] = useState<string | null>(null);
-  const [values, setValues] = useState<CompanyProfile>(emptyProfile);
+  const [values, setValues] = useState<CompanyProfileValues>(emptyCompanyProfile);
   const [referralCode, setReferralCode] = useState('');
   const [referralLinked, setReferralLinked] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -76,7 +59,7 @@ export function CompanyProfileForm() {
         {values.company_name && <dl className="mb-5 grid gap-4 rounded-2xl border border-[var(--line)] bg-white p-5 sm:grid-cols-2">{[['Company Name', values.company_name], ['Industry', values.industry], ['Country', values.country], ['Contact Person', values.contact_person]].map(([label, value]) => <div key={label}><dt className="mb-1 text-xs text-[var(--muted)]">{label}</dt><dd className="text-sm font-medium text-[var(--navy)]">{value || 'Not provided'}</dd></div>)}</dl>}
         <form className="company-form" onSubmit={saveProfile}>
           <div className="company-form-grid">
-            {fields.map(field => <label className={field.wide ? 'company-field wide' : 'company-field'} key={field.name}>{field.label}<input type={field.type ?? 'text'} required={field.required} value={values[field.name]} onChange={event => setValues({ ...values, [field.name]: event.target.value })} placeholder={field.placeholder}/></label>)}
+            <CompanyProfileFields values={values} onChange={(name, value) => setValues({ ...values, [name]: value })}/>
             <label className="company-field wide">Introducer referral code{referralLinked ? <span className="referral-linked-note"><ShieldCheck size={14}/> Referral linked to your company profile</span> : <><input value={referralCode} onChange={event => setReferralCode(event.target.value)} placeholder="Enter the code shared by your introducer"/><small className="referral-code-help">Optional · linking a referral does not change ownership of your company or applications.</small></>}</label>
           </div>
           <div className="company-form-foot"><span><ShieldCheck size={15}/> Visible to you and authorised PFOS reviewers; a linked introducer can view company details.</span><button className="button button-navy" disabled={busy}>{busy ? 'Saving…' : 'Save company profile'} <ArrowRight size={15}/></button></div>

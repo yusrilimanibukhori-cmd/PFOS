@@ -34,7 +34,7 @@ export default function Home() {
     const load = async () => {
       const { data: userProfile } = await supabase.from('profiles').select('full_name, role').eq('id', session.user.id).maybeSingle();
       if (userProfile) setProfile(userProfile);
-      const { data } = await supabase.from('project_submissions').select('id, project_name, sector, location, funding_amount, status, created_at').order('created_at', { ascending: false });
+      const { data } = await supabase.from('project_submissions').select('id, project_name, sector, location, funding_amount, status, created_at').eq('user_id', session.user.id).order('created_at', { ascending: false });
       setProjects(data ?? []);
     };
     load();
@@ -60,12 +60,13 @@ export default function Home() {
   async function submitProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!session?.user) return;
     setBusy(true); setNotice('');
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const { error } = await supabase.from('project_submissions').insert({ user_id: session.user.id, project_name: form.get('projectName'), sector: form.get('sector'), location: form.get('location'), funding_amount: form.get('fundingAmount'), project_summary: form.get('summary') });
     if (error) setNotice(error.message); else {
       setNotice('Your project summary has been received. Our team will review the information provided.');
-      event.currentTarget.reset();
-      const { data } = await supabase.from('project_submissions').select('id, project_name, sector, location, funding_amount, status, created_at').order('created_at', { ascending: false });
+      formElement.reset();
+      const { data } = await supabase.from('project_submissions').select('id, project_name, sector, location, funding_amount, status, created_at').eq('user_id', session.user.id).order('created_at', { ascending: false });
       setProjects(data ?? []);
     }
     setBusy(false);

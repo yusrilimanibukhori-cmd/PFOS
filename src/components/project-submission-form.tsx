@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, FilePlus2, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { ProjectOverviewFields } from '@/components/project-overview-fields';
 
 export function ProjectSubmissionForm() {
   const [userId, setUserId] = useState<string | null>(null);
@@ -43,13 +44,7 @@ export function ProjectSubmissionForm() {
     <Link className="company-back" href="/projects"><ArrowLeft size={14}/> Back to projects</Link>
     <div className="company-heading"><div className="company-title-icon"><FilePlus2 size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> PROJECT SUBMISSION</div><h1>Project overview</h1><p>Provide an initial overview of the project. Do not include confidential or commercially sensitive information.</p></div></div>
     <form className="company-form" onSubmit={submit}><div className="company-form-grid">
-      <label className="company-field">Project Name<input name="project_name" required placeholder="Project or opportunity name"/></label>
-      <label className="company-field">Project Type<input name="project_type" required placeholder="e.g. Greenfield, expansion, acquisition"/></label>
-      <label className="company-field">Country<input name="country" required placeholder="Project location country"/></label>
-      <label className="company-field">Industry<input name="industry" required placeholder="e.g. Energy, infrastructure"/></label>
-      <label className="company-field">Funding Requirement<input name="funding_requirement" required placeholder="Amount and currency (indicative)"/></label>
-      <label className="company-field">Project Status<select name="project_status" defaultValue="draft"><option value="draft">Draft</option><option value="submitted">Submitted</option><option value="under_review">Under review</option><option value="additional_information">Additional information</option><option value="closed">Closed</option></select></label>
-      <label className="company-field wide">Project Description<textarea name="project_description" required rows={5} placeholder="Outline the project scope, current stage and intended use of funds"/></label>
+      <ProjectOverviewFields/>
     </div><div className="company-form-foot"><span><ShieldCheck size={15}/> Submitting does not constitute a financing application or guarantee.</span><button className="button button-navy" disabled={busy}>{busy ? 'Submitting…' : 'Submit project'} <ArrowRight size={15}/></button></div>{notice && <small className="notice-text">{notice}</small>}</form>
   </div></main>;
 }
