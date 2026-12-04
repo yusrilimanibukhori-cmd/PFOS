@@ -53,7 +53,13 @@ export function NotificationsPage({ role }: { role?: InternalRole }) {
     <Link className="company-back" href={role ? '/review' : '/#member'}><ArrowLeft size={14}/> Back to dashboard</Link>
     <div className="company-heading"><div className="company-title-icon"><Bell size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> ACTIVITY CENTER</div><h1>Notifications</h1><p>Application and meeting updates for your PFOS workspace.</p></div></div>
     <div className="notifications-toolbar"><span>{loadFailed ? 'Unread count unavailable' : `${unread} unread`}</span><button onClick={markAllRead} disabled={!unread || busy}><CheckCheck size={14}/>{busy ? 'Updating…' : 'Mark all as read'}</button></div>
-    {loading ? <div className="projects-empty">Loading notifications…</div> : loadFailed ? <div className="projects-empty" role="alert"><b>Unable to load notifications</b><p>Refresh the page to try again.</p></div> : items.length ? <div className="notifications-list">{items.map(item => { const href = item.application_id ? item.notification_type === 'review_queue' ? `/review/applications/${item.application_id}` : `/applications/${item.application_id}` : role ? '/review/notifications' : '/notifications'; return <Link href={href} key={item.id} className={`notification-item${item.read_at ? '' : ' unread'}`} onClick={() => markRead(item)}><span className="notification-indicator"/><span className="notification-body"><b>{item.title}</b><span>{item.message}</span><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time></span><ArrowRight size={15}/></Link>; })}</div> : <div className="projects-empty"><b>You’re all caught up</b><p>Application and meeting updates will appear here.</p></div>}
+    {loading ? <div className="projects-empty">Loading notifications…</div> : loadFailed ? <div className="projects-empty" role="alert"><b>Unable to load notifications</b><p>Refresh the page to try again.</p></div> : items.length ? <div className="notifications-list">{items.map(item => {
+      const href = item.notification_type === 'contact_lead' ? '/review/leads'
+        : item.notification_type === 'project_intake' ? '/review/leads?tab=projects'
+        : item.application_id ? `${item.notification_type === 'review_queue' ? '/review' : ''}/applications/${item.application_id}`
+        : role ? '/review/notifications' : '/notifications';
+      return <Link href={href} key={item.id} className={`notification-item${item.read_at ? '' : ' unread'}`} onClick={() => markRead(item)}><span className="notification-indicator"/><span className="notification-body"><b>{item.title}</b><span>{item.message}</span><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time></span><ArrowRight size={15}/></Link>;
+    })}</div> : <div className="projects-empty"><b>You’re all caught up</b><p>Application and meeting updates will appear here.</p></div>}
   </div></main>;
 }
 

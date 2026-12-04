@@ -12,7 +12,7 @@ import type { ContactIntake, ProjectIntake } from '@/lib/intake-conversion';
 
 import { isInternalRole, type InternalRole } from '@/lib/internal-roles';
 
-export function ContactLeadsPage() {
+export function ContactLeadsPage({ initialTab }: { initialTab: 'contacts' | 'projects' }) {
   const [role, setRole] = useState<InternalRole | null>(null);
   const [leads, setLeads] = useState<ContactIntake[]>([]);
   const [projects, setProjects] = useState<ProjectIntake[]>([]);
@@ -59,7 +59,7 @@ export function ContactLeadsPage() {
     <InternalWorkspaceNav role={role}/>
     <div className="company-heading"><div className="company-title-icon"><ClipboardList size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> INTERNAL REVIEW WORKSPACE</div><h1>Contact leads</h1><p>Review Contact Us enquiries and homepage project submissions, then convert qualified intake into the application workflow.</p></div></div>
     <div className="review-queue-tools"><span>{leads.length} contact enquiries · {projects.length} project submissions</span><label><Search size={14}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search homepage intake"/></label></div>
-    {failed ? <div className="projects-empty"><b>Unable to load homepage intake</b><p>Please refresh the page and try again.</p></div> : <Tabs defaultValue="contacts">
+    {failed ? <div className="projects-empty"><b>Unable to load homepage intake</b><p>Please refresh the page and try again.</p></div> : <Tabs key={initialTab} defaultValue={initialTab}>
       <TabsList className="mb-5 h-auto gap-1 rounded-xl border border-[var(--line)] bg-white p-1"><TabsTrigger value="contacts" className="rounded-lg px-4 py-2 text-[var(--muted)] data-[state=active]:bg-[var(--paper)] data-[state=active]:text-[var(--navy)]">Contact enquiries</TabsTrigger><TabsTrigger value="projects" className="rounded-lg px-4 py-2 text-[var(--muted)] data-[state=active]:bg-[var(--paper)] data-[state=active]:text-[var(--navy)]">Project submissions</TabsTrigger></TabsList>
       <TabsContent value="contacts">{filtered.length ? <div className="contact-lead-list">{filtered.map(lead => <article className="contact-lead-card" key={lead.id}><div className="contact-lead-top"><div><span className="dash-label">CONTACT ENQUIRY</span><h2>{lead.name}</h2></div><time dateTime={lead.submitted_at}>{new Date(lead.submitted_at).toLocaleString()}</time></div><div className="contact-lead-details"><span><Mail size={14}/><a href={`mailto:${encodeURIComponent(lead.email)}`}>{lead.email}</a></span>{lead.organization && <span>{lead.organization}</span>}{lead.phone && <span><Phone size={14}/><a href={`tel:${encodeURIComponent(lead.phone)}`}>{lead.phone}</a></span>}</div><p className="contact-lead-message">{lead.message}</p><IntakeConversionDialog source={{ type: 'contact', record: lead }}/></article>)}</div> : <div className="projects-empty"><b>{leads.length ? 'No matching leads' : 'No contact leads yet'}</b><p>{leads.length ? 'Try a different search term.' : 'New Contact Us submissions will appear here.'}</p></div>}</TabsContent>
       <TabsContent value="projects"><BusinessRecordTable name="project submissions" initialSort="created" columns={[
