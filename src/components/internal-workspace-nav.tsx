@@ -18,12 +18,11 @@ const operationalLinks = [
 
 const adminLinks = [
   ['/review/control-tower', 'Control Tower'],
-  ['/review/users', 'User Management'],
-  ['/review/roles', 'Role Management'],
+  ['/review/users', 'Users'],
+  ['/review/roles', 'Roles'],
   ['/review/audit-logs', 'Audit Logs'],
   ['/review/demo-data', 'Demo Data'],
-  ['/review/diagnostics', 'Access Diagnostics'],
-  ['/review/settings', 'System Settings'],
+  ['/review/settings', 'Settings'],
 ];
 
 export function InternalWorkspaceNav({ role }: { role: InternalRole }) {
