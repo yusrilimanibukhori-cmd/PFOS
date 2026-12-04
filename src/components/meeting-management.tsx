@@ -5,11 +5,11 @@ import Link from 'next/link';
 import { InternalWorkspaceNav } from '@/components/internal-workspace-nav';
 import { ArrowLeft, ArrowRight, CalendarDays, Clock3, MapPin, Plus, Video } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { applicationStatusLabel } from '@/lib/application-status';
+import { isInternalRole, type InternalRole } from '@/lib/internal-roles';
 
 type Meeting = { id: string; application_id: string; scheduled_at: string; duration_minutes: number; meeting_type: 'virtual' | 'in_person'; location_or_link: string | null; agenda: string; status: 'scheduled' | 'cancelled' };
 type MeetingForm = { scheduled_at: string; duration_minutes: string; meeting_type: 'virtual' | 'in_person'; location_or_link: string; agenda: string };
-type StaffRole = 'reviewer' | 'finance_manager' | 'administrator';
+
 const emptyForm: MeetingForm = { scheduled_at: '', duration_minutes: '60', meeting_type: 'virtual', location_or_link: '', agenda: '' };
 
 function localDateTime(value: string) {
@@ -73,15 +73,15 @@ export function MeetingPanel({ applicationId, canManage = false }: { application
 }
 
 export function ReviewMeetingsPage() {
-  const [role, setRole] = useState<StaffRole | null>(null);
+  const [role, setRole] = useState<InternalRole | null>(null);
   const [rows, setRows] = useState<Array<Meeting & { application_number: string; project_name: string }>>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { setLoading(false); return; }
       const { data: access } = await supabase.from('internal_user_roles').select('role').eq('user_id', data.user.id).maybeSingle();
-      if (!access || !['reviewer','finance_manager','administrator'].includes(access.role)) { setLoading(false); return; }
-      setRole(access.role as StaffRole);
+      if (!isInternalRole(access?.role)) { setLoading(false); return; }
+      setRole(access.role);
       const { data: meetings } = await supabase.from('application_meetings').select('id,application_id,scheduled_at,duration_minutes,meeting_type,location_or_link,agenda,status').order('scheduled_at', { ascending: true });
       const ids = (meetings ?? []).map(meeting => meeting.application_id);
       if (!ids.length) { setRows([]); setLoading(false); return; }
@@ -97,6 +97,6 @@ export function ReviewMeetingsPage() {
     });
   }, []);
   if (loading) return <div className="company-state">Loading meetings…</div>;
-  if (!role) return <main className="company-page"><div className="wrap company-page-wrap"><div className="review-access-denied"><h1>Restricted workspace</h1><p>Meeting management is available only to assigned reviewers, finance managers, and administrators.</p><Link className="button button-navy" href="/">Return to PFOS <ArrowRight size={15}/></Link></div></div></main>;
-  return <main className="company-page"><div className="topline"><div className="wrap top-inner"><span>PFOS · INTERNAL REVIEW</span><Link href="/review">Review queue <ArrowRight size={13}/></Link></div></div><div className="wrap company-page-wrap review-page-wrap"><InternalWorkspaceNav role={role}/><div className="company-heading"><div className="company-title-icon"><CalendarDays size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> INTERNAL REVIEW WORKSPACE</div><h1>Meeting management</h1><p>Review scheduled meetings and open an application to schedule, edit, or cancel a meeting.</p></div></div>{rows.length ? <div className="applications-list">{rows.map(row => <Link href={`/review/applications/${row.application_id}`} className="application-row review-queue-row" key={row.id}><div><span className="application-number">{row.application_number} · {row.status}</span><b>{row.project_name}</b><small>{new Date(row.scheduled_at).toLocaleString()} · {row.meeting_type === 'virtual' ? 'Virtual' : 'In person'} · {row.duration_minutes} min</small></div><span className={`meeting-status ${row.status}`}>{row.status}</span><ArrowRight size={15}/></Link>)}</div> : <div className="projects-empty"><b>No meetings scheduled</b><p>Meetings scheduled from application review pages will appear here.</p></div>}</div></main>;
+  if (!role) return <main className="company-page"><div className="wrap company-page-wrap"><div className="review-access-denied"><h1>Restricted workspace</h1><p>Meeting management is available only to Managers and Super Admins.</p><Link className="button button-navy" href="/">Return to PFOS <ArrowRight size={15}/></Link></div></div></main>;
+  return <main className="company-page"><div className="topline"><div className="wrap top-inner"><span>PFOS · INTERNAL REVIEW</span><Link href="/review/applications">Review queue <ArrowRight size={13}/></Link></div></div><div className="wrap company-page-wrap review-page-wrap"><InternalWorkspaceNav role={role}/><div className="company-heading"><div className="company-title-icon"><CalendarDays size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> INTERNAL REVIEW WORKSPACE</div><h1>Meeting management</h1><p>Review scheduled meetings and open an application to schedule, edit, or cancel a meeting.</p></div></div>{rows.length ? <div className="applications-list">{rows.map(row => <Link href={`/review/applications/${row.application_id}`} className="application-row review-queue-row" key={row.id}><div><span className="application-number">{row.application_number} · {row.status}</span><b>{row.project_name}</b><small>{new Date(row.scheduled_at).toLocaleString()} · {row.meeting_type === 'virtual' ? 'Virtual' : 'In person'} · {row.duration_minutes} min</small></div><span className={`meeting-status ${row.status}`}>{row.status}</span><ArrowRight size={15}/></Link>)}</div> : <div className="projects-empty"><b>No meetings scheduled</b><p>Meetings scheduled from application review pages will appear here.</p></div>}</div></main>;
 }

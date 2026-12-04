@@ -10,8 +10,7 @@ import { BusinessRecordTable } from '@/components/business-record-table';
 import { IntakeConversionDialog } from '@/components/intake-conversion-dialog';
 import type { ContactIntake, ProjectIntake } from '@/lib/intake-conversion';
 
-type InternalRole = 'reviewer' | 'finance_manager' | 'administrator';
-const allowedRoles: InternalRole[] = ['reviewer', 'finance_manager', 'administrator'];
+import { isInternalRole, type InternalRole } from '@/lib/internal-roles';
 
 export function ContactLeadsPage() {
   const [role, setRole] = useState<InternalRole | null>(null);
@@ -27,9 +26,9 @@ export function ContactLeadsPage() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) { if (active) setLoading(false); return; }
       const { data: access } = await supabase.from('internal_user_roles').select('role').eq('user_id', auth.user.id).maybeSingle();
-      if (!access || !allowedRoles.includes(access.role as InternalRole)) { if (active) setLoading(false); return; }
+      if (!isInternalRole(access?.role)) { if (active) setLoading(false); return; }
       if (!active) return;
-      setRole(access.role as InternalRole);
+      setRole(access.role);
       const [contacts, intakeProjects] = await Promise.all([
         supabase.from('contact_leads').select('id,name,email,organization,phone,message,submitted_at').order('submitted_at', { ascending: false }).limit(500),
         supabase.from('project_submissions').select('id,user_id,project_name,sector,location,funding_amount,project_summary,status,created_at').order('created_at', { ascending: false }).limit(500),
@@ -54,9 +53,9 @@ export function ContactLeadsPage() {
   }, [projects, query]);
 
   if (loading) return <div className="company-state">Loading homepage intake…</div>;
-  if (!role) return <main className="company-page"><div className="wrap company-page-wrap"><div className="review-access-denied"><ShieldCheck size={22}/><h1>Restricted workspace</h1><p>Contact and project intake are available only to assigned Internal Reviewers, Finance Managers, and Administrators.</p><Link className="button button-navy" href="/">Return to PFOS <ArrowRight size={15}/></Link></div></div></main>;
+  if (!role) return <main className="company-page"><div className="wrap company-page-wrap"><div className="review-access-denied"><ShieldCheck size={22}/><h1>Restricted workspace</h1><p>Contact and project intake are available only to Managers and Super Admins.</p><Link className="button button-navy" href="/">Return to PFOS <ArrowRight size={15}/></Link></div></div></main>;
 
-  return <main className="company-page"><div className="topline"><div className="wrap top-inner"><span>PFOS · INTERNAL REVIEW</span><Link href="/review">Review queue <ArrowRight size={13}/></Link></div></div><div className="wrap company-page-wrap review-page-wrap">
+  return <main className="company-page"><div className="topline"><div className="wrap top-inner"><span>PFOS · INTERNAL REVIEW</span><Link href="/review/applications">Review queue <ArrowRight size={13}/></Link></div></div><div className="wrap company-page-wrap review-page-wrap">
     <InternalWorkspaceNav role={role}/>
     <div className="company-heading"><div className="company-title-icon"><ClipboardList size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> INTERNAL REVIEW WORKSPACE</div><h1>Contact leads</h1><p>Review Contact Us enquiries and homepage project submissions, then convert qualified intake into the application workflow.</p></div></div>
     <div className="review-queue-tools"><span>{leads.length} contact enquiries · {projects.length} project submissions</span><label><Search size={14}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search homepage intake"/></label></div>

@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { InternalWorkspaceNav } from '@/components/internal-workspace-nav';
+import type { InternalRole } from '@/lib/internal-roles';
 import { ArrowLeft, ArrowRight, Bell, CheckCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
 type Notification = { id: string; application_id: string | null; notification_type: string; title: string; message: string; read_at: string | null; created_at: string };
 
-export function NotificationsPage() {
+export function NotificationsPage({ role }: { role?: InternalRole }) {
   const [items, setItems] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -31,10 +33,11 @@ export function NotificationsPage() {
     setBusy(false);
   }
   return <main className="company-page"><div className="topline"><div className="wrap top-inner"><span>PFOS · NOTIFICATIONS</span><Link href="/#member">Member workspace <ArrowRight size={13}/></Link></div></div><div className="wrap company-page-wrap">
-    <Link className="company-back" href="/#member"><ArrowLeft size={14}/> Back to dashboard</Link>
+    {role && <InternalWorkspaceNav role={role}/>}
+    <Link className="company-back" href={role ? '/review' : '/#member'}><ArrowLeft size={14}/> Back to dashboard</Link>
     <div className="company-heading"><div className="company-title-icon"><Bell size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> ACTIVITY CENTER</div><h1>Notifications</h1><p>Application and meeting updates for your PFOS workspace.</p></div></div>
     <div className="notifications-toolbar"><span>{unread} unread</span><button onClick={markAllRead} disabled={!unread || busy}><CheckCheck size={14}/>{busy ? 'Updating…' : 'Mark all as read'}</button></div>
-    {loading ? <div className="projects-empty">Loading notifications…</div> : items.length ? <div className="notifications-list">{items.map(item => { const href = item.application_id ? item.notification_type === 'review_queue' ? `/review/applications/${item.application_id}` : `/applications/${item.application_id}` : '/notifications'; return <Link href={href} key={item.id} className={`notification-item${item.read_at ? '' : ' unread'}`} onClick={() => markRead(item)}><span className="notification-indicator"/><span className="notification-body"><b>{item.title}</b><span>{item.message}</span><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time></span><ArrowRight size={15}/></Link>; })}</div> : <div className="projects-empty"><b>You’re all caught up</b><p>Application and meeting updates will appear here.</p></div>}
+    {loading ? <div className="projects-empty">Loading notifications…</div> : items.length ? <div className="notifications-list">{items.map(item => { const href = item.application_id ? item.notification_type === 'review_queue' ? `/review/applications/${item.application_id}` : `/applications/${item.application_id}` : role ? '/review/notifications' : '/notifications'; return <Link href={href} key={item.id} className={`notification-item${item.read_at ? '' : ' unread'}`} onClick={() => markRead(item)}><span className="notification-indicator"/><span className="notification-body"><b>{item.title}</b><span>{item.message}</span><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time></span><ArrowRight size={15}/></Link>; })}</div> : <div className="projects-empty"><b>You’re all caught up</b><p>Application and meeting updates will appear here.</p></div>}
   </div></main>;
 }
 

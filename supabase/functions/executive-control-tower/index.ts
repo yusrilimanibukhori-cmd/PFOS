@@ -26,11 +26,11 @@ Deno.serve(async req => {
     if (authError || !auth.user) return response({ error: 'Invalid or expired session' }, 401);
     const { data: access, error: roleError } = await client.from('internal_user_roles').select('role').eq('user_id', auth.user.id).maybeSingle();
     if (roleError) throw roleError;
-    if (access?.role !== 'administrator') {
-      console.warn('[executive-control-tower] Non-administrator request rejected');
-      return response({ error: 'Administrator access required' }, 403);
+    if (access?.role !== 'super_admin') {
+      console.warn('[executive-control-tower] Request without Super Admin access rejected');
+      return response({ error: 'Super Admin access required' }, 403);
     }
-    console.info('[executive-control-tower] Loading read-only administrator analytics');
+    console.info('[executive-control-tower] Loading read-only Super Admin analytics');
     async function allRows<T>(table: string, fields: string, role?: string): Promise<T[]> {
       const rows: T[] = [];
       for (let offset = 0; ; offset += 1000) {

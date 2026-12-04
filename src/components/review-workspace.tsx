@@ -3,6 +3,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { InternalWorkspaceNav } from '@/components/internal-workspace-nav';
+import { InternalWorkspaceGate, WorkspaceFrame } from '@/components/internal-workspace-gate';
+import { internalRoleLabels, type InternalRole } from '@/lib/internal-roles';
 import { ArrowLeft, ArrowRight, ClipboardCheck, Clock3, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { applicationStatusLabel } from '@/lib/application-status';
@@ -16,34 +18,20 @@ import { BusinessRecordTable, type BusinessRow } from '@/components/business-rec
 import { applicationColumns, loadBusinessApplications } from '@/lib/business-records';
 
 const workflowStatuses = ['draft', 'submitted', 'preliminary_review', 'document_verification', 'readiness_assessment', 'management_review', 'meeting_scheduled', 'due_diligence', 'funding_consideration', 'approved', 'rejected', 'on_hold'];
-type StaffRole = 'reviewer' | 'finance_manager' | 'administrator';
 type ReviewApplication = { id: string; application_number: string; status: string; created_at: string; user_id: string; project_id: string };
 type Project = { project_name: string; project_type: string; country: string; industry: string; funding_requirement: string; project_description: string; company_profile_id: string };
 type Company = { company_name: string; contact_person: string; position: string; email: string; phone_number: string };
 type ReviewNote = { id: string; note: string; created_at: string; author_id: string };
 
-function WorkspaceFrame({ children }: { children: React.ReactNode }) {
-  return <main className="company-page"><div className="topline"><div className="wrap top-inner"><span>PFOS · INTERNAL REVIEW</span><Link href="/#member">Member workspace <ArrowRight size={13}/></Link></div></div><div className="wrap company-page-wrap review-page-wrap">{children}</div></main>;
+export function ReviewQueue({ pendingOnly = false, dashboard = false }: { pendingOnly?: boolean; dashboard?: boolean }) {
+  return <InternalWorkspaceGate render={role => <WorkspaceFrame>
+    <InternalWorkspaceNav role={role}/>
+    <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> INTERNAL REVIEW WORKSPACE</div><h1>{dashboard ? 'Dashboard' : pendingOnly ? 'Pending reviews' : 'Applications'}</h1><p>Review submitted funding applications and maintain accurate workflow records.</p></div></div>
+    {dashboard ? <InternalDashboardOverview/> : <ReviewQueueRecords pendingOnly={pendingOnly}/>}
+  </WorkspaceFrame>}/>;
 }
 
-function ReviewerGate({ render }: { render: (role: StaffRole) => React.ReactNode }) {
-  const [role, setRole] = useState<StaffRole | null>(null);
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (data.user) {
-        const { data: internal } = await supabase.from('internal_user_roles').select('role').eq('user_id', data.user.id).maybeSingle();
-        if (internal && ['reviewer', 'finance_manager', 'administrator'].includes(internal.role)) setRole(internal.role as StaffRole);
-      }
-      setLoading(false);
-    });
-  }, []);
-  if (loading) return <WorkspaceFrame><div className="company-state">Checking workspace access…</div></WorkspaceFrame>;
-  if (!role) return <WorkspaceFrame><div className="review-access-denied"><ShieldCheck size={22}/><h1>Restricted workspace</h1><p>This area is available only to assigned reviewers, finance managers, and administrators.</p><Link className="button button-navy" href="/">Return to PFOS <ArrowRight size={15}/></Link></div></WorkspaceFrame>;
-  return <>{render(role)}</>;
-}
-
-export function ReviewQueue({ pendingOnly = false }: { pendingOnly?: boolean }) {
+function ReviewQueueRecords({ pendingOnly }: { pendingOnly: boolean }) {
   const [applications, setApplications] = useState<BusinessRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -53,15 +41,14 @@ export function ReviewQueue({ pendingOnly = false }: { pendingOnly?: boolean }) 
     return () => { active = false; };
   }, []);
   const rows = applications.filter(application => !pendingOnly || !['approved', 'rejected'].includes(application.values.status ?? ''));
-  return <ReviewerGate render={role => <WorkspaceFrame>
-    <InternalWorkspaceNav role={role}/>
-    <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> INTERNAL REVIEW WORKSPACE</div><h1>{pendingOnly ? 'Pending reviews' : 'Review queue'}</h1><p>Review submitted funding applications and maintain accurate workflow records.</p></div></div>
-    {!pendingOnly && <InternalDashboardOverview/>}
-    {loading ? <div className="projects-empty">Loading review queue…</div> : failed ? <div className="projects-empty">Unable to load applications. Please refresh and try again.</div> : <BusinessRecordTable rows={rows} columns={applicationColumns} name="applications" initialSort="updated" emptyMessage="No applications in this view."/>}
-  </WorkspaceFrame>} />;
+  return loading ? <div className="projects-empty">Loading review queue…</div> : failed ? <div className="projects-empty">Unable to load applications. Please refresh and try again.</div> : <BusinessRecordTable rows={rows} columns={applicationColumns} name="applications" initialSort="updated" emptyMessage="No applications in this view."/>;
 }
 
 export function ReviewApplication({ applicationId }: { applicationId: string }) {
+  return <InternalWorkspaceGate render={role => <ReviewApplicationRecord applicationId={applicationId} role={role}/>}/>;
+}
+
+function ReviewApplicationRecord({ applicationId, role }: { applicationId: string; role: InternalRole }) {
   const [application, setApplication] = useState<ReviewApplication | null>(null);
   const [project, setProject] = useState<Project | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
@@ -97,8 +84,8 @@ export function ReviewApplication({ applicationId }: { applicationId: string }) 
   async function saveStatus() {
     if (!application || status === application.status) return;
     setBusy(true); setNotice('');
-    const { error } = await supabase.from('funding_applications').update({ status }).eq('id', application.id);
-    if (error) setNotice('Unable to update application status.');
+    const { data, error } = await supabase.from('funding_applications').update({ status }).eq('id', application.id).select('id').maybeSingle();
+    if (error || !data) setNotice('Unable to update application status.');
     else { setNotice('Application status updated.'); await loadReview(); }
     setBusy(false);
   }
@@ -113,22 +100,23 @@ export function ReviewApplication({ applicationId }: { applicationId: string }) 
   }
 
   if (loading) return <WorkspaceFrame><div className="company-state">Loading application review…</div></WorkspaceFrame>;
-  if (!application) return <WorkspaceFrame><div className="company-state"><h2>Application not found</h2><p>This application may not be available in the review queue.</p><Link className="button button-navy" href="/review">Return to review queue <ArrowRight size={15}/></Link></div></WorkspaceFrame>;
+  if (!application) return <WorkspaceFrame><div className="company-state"><h2>Application not found</h2><p>This application may not be available in the review queue.</p><Link className="button button-navy" href="/review/applications">Return to review queue <ArrowRight size={15}/></Link></div></WorkspaceFrame>;
 
-  return <ReviewerGate render={role => <ReviewApplicationContent role={role} application={application} project={project} company={company} notes={notes} noteText={noteText} setNoteText={setNoteText} status={status} setStatus={setStatus} busy={busy} notice={notice} saveStatus={saveStatus} addNote={addNote} applicationId={applicationId} />} />;
+  return <ReviewApplicationContent role={role} application={application} project={project} company={company} notes={notes} noteText={noteText} setNoteText={setNoteText} status={status} setStatus={setStatus} busy={busy} notice={notice} saveStatus={saveStatus} addNote={addNote} applicationId={applicationId}/>;
 }
 
-type ReviewApplicationContentProps = { role: StaffRole; application: ReviewApplication; project: Project | null; company: Company | null; notes: ReviewNote[]; noteText: string; setNoteText: (value: string) => void; status: string; setStatus: (value: string) => void; busy: boolean; notice: string; saveStatus: () => void; addNote: (event: FormEvent<HTMLFormElement>, authorId: string) => void; applicationId: string };
+type ReviewApplicationContentProps = { role: InternalRole; application: ReviewApplication; project: Project | null; company: Company | null; notes: ReviewNote[]; noteText: string; setNoteText: (value: string) => void; status: string; setStatus: (value: string) => void; busy: boolean; notice: string; saveStatus: () => void; addNote: (event: FormEvent<HTMLFormElement>, authorId: string) => void; applicationId: string };
 
 function ReviewApplicationContent({ role, application, project, company, notes, noteText, setNoteText, status, setStatus, busy, notice, saveStatus, addNote, applicationId }: ReviewApplicationContentProps) {
   const [reviewerId, setReviewerId] = useState('');
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setReviewerId(data.user?.id ?? '')); }, []);
   return <WorkspaceFrame>
-    <Link className="company-back" href="/review"><ArrowLeft size={14}/> Back to review queue</Link>
-    <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> APPLICATION REVIEW · {role.replace('_', ' ').toUpperCase()}</div><h1>{application.application_number}</h1><p>{project?.project_name ?? 'Project details unavailable'} · Received {new Date(application.created_at).toLocaleDateString()}</p></div></div>
+    <InternalWorkspaceNav role={role}/>
+    <Link className="company-back" href="/review/applications"><ArrowLeft size={14}/> Back to review queue</Link>
+    <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> APPLICATION REVIEW · {internalRoleLabels[role].toUpperCase()}</div><h1>{application.application_number}</h1><p>{project?.project_name ?? 'Project details unavailable'} · Received {new Date(application.created_at).toLocaleDateString()}</p></div></div>
     <LiveApplicationBusinessSummary applicationId={applicationId} status={application.status}/>
     <div className="review-status-editor"><label>Application status<select value={status} onChange={event => setStatus(event.target.value)}>{workflowStatuses.map(value => <option key={value} value={value}>{applicationStatusLabel(value)}</option>)}</select></label><button className="button button-navy" onClick={saveStatus} disabled={busy || status === application.status}>{busy ? 'Saving…' : 'Update status'}</button>{notice && <small>{notice}</small>}</div>
-    <ReviewerAssignment applicationId={applicationId} role={role}/>
+    <ReviewerAssignment applicationId={applicationId}/>
     <ApplicationWorkflow applicationId={applicationId} currentStatus={application.status}/><MeetingPanel applicationId={applicationId} canManage/>
     <div className="review-detail-grid">
       <section className="review-card"><span className="dash-label">PROJECT INFORMATION</span><h2>{project?.project_name ?? 'Project information'}</h2>{project && <dl><div><dt>Type</dt><dd>{project.project_type}</dd></div><div><dt>Country</dt><dd>{project.country}</dd></div><div><dt>Industry</dt><dd>{project.industry}</dd></div><div><dt>Funding requirement</dt><dd>{project.funding_requirement}</dd></div><div className="review-description"><dt>Description</dt><dd>{project.project_description}</dd></div></dl>}</section>

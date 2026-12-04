@@ -27,7 +27,7 @@ export function ReviewerDocuments({ applicationId }: { applicationId: string }) 
 
   async function openDocument(document: ReviewerDocument, download = false) {
     const { data, error } = await supabase.storage.from('funding-application-documents').createSignedUrl(document.storage_path, 60, download ? { download: document.file_name } : undefined);
-    if (error || !data?.signedUrl) { setNotice('Unable to open this document. Check that your reviewer access is active.'); return; }
+    if (error || !data?.signedUrl) { setNotice('Unable to open this document. Check that your internal access is active.'); return; }
     if (download) {
       const anchor = window.document.createElement('a');
       anchor.href = data.signedUrl;
@@ -43,6 +43,6 @@ export function ReviewerDocuments({ applicationId }: { applicationId: string }) 
     <div className="documents-heading"><div><span className="dash-label">APPLICANT FILES · READ ONLY</span><h2>Documents</h2><p>Uploaded application files are available for review and download. Applicant-owned files cannot be changed here.</p></div></div>
     {notice && <p className="document-notice">{notice}</p>}
     {loading ? <div className="documents-empty">Loading application documents…</div> : <BusinessRecordTable name="documents" columns={documentColumns} initialSort="uploaded" rows={documents.map(document => ({ key: document.id, values: { file: document.file_name, category: document.category, uploaded: document.uploaded_at, uploader: document.uploaded_by, size: (document.file_size / 1024 / 1024).toFixed(2) + ' MB' }, actions: <div className="document-actions"><button type="button" onClick={() => openDocument(document)} aria-label={`View ${document.file_name}`} title="View document"><Eye size={15}/></button><button type="button" onClick={() => openDocument(document, true)} aria-label={`Download ${document.file_name}`} title="Download document"><Download size={15}/></button></div> }))}/>}
-    <p className="documents-disclaimer">Access is restricted to Internal Reviewers, Finance Managers, and Administrators. This section does not provide upload, replacement, or deletion controls.</p>
+    <p className="documents-disclaimer">Access is restricted to Managers and Super Admins. This section does not provide upload, replacement, or deletion controls.</p>
   </section>;
 }

@@ -1,7 +1,7 @@
 import { ReviewQueue } from '@/components/review-workspace';
 
-export const metadata = { title: 'Review Queue | PFOS' };
+export const metadata = { title: 'Internal Dashboard | PFOS' };
 
-export default function ReviewQueuePage() {
-  return <ReviewQueue />;
+export default function InternalDashboardPage() {
+  return <ReviewQueue dashboard/>;
 }

@@ -46,7 +46,7 @@ export function DemoDataGenerator() {
       if (!data.user) { if (active) setAccess('denied'); return; }
       const { data: role } = await supabase.from('internal_user_roles').select('role').eq('user_id', data.user.id).maybeSingle();
       if (!active) return;
-      if (role?.role !== 'administrator') { setAccess('denied'); return; }
+      if (role?.role !== 'super_admin') { setAccess('denied'); return; }
       setAccess('allowed');
       setPreview(createDemoPreview());
       await loadSaved();
@@ -73,13 +73,13 @@ export function DemoDataGenerator() {
     setBusy(false);
   }
 
-  if (access === 'loading') return <main className="company-state">Checking administrator access…</main>;
-  if (access === 'denied') return <main className="company-state"><ShieldCheck size={28}/><h2>Administrator access required</h2><p>Only administrators can preview, generate, or delete demo data.</p><Link href="/#member" className="button button-navy">Back to workspace</Link></main>;
+  if (access === 'loading') return <main className="company-state">Checking Super Admin access…</main>;
+  if (access === 'denied') return <main className="company-state"><ShieldCheck size={28}/><h2>Super Admin access required</h2><p>Only Super Admins can preview, generate, or delete demo data.</p><Link href="/#member" className="button button-navy">Back to workspace</Link></main>;
   const records = batch ? saved : preview;
   return <main className="company-page"><div className="wrap company-page-wrap review-page-wrap">
     <Link className="company-back" href="/#member"><ArrowLeft size={14}/> Workspace overview</Link>
-    <InternalWorkspaceNav role="administrator"/>
-    <div className="mb-6 flex items-start gap-4"><div className="rounded-2xl bg-amber-100 p-3 text-amber-800"><Database size={24}/></div><div><span className="dash-label">ADMINISTRATOR TOOLS</span><h1 className="my-2 text-3xl font-semibold tracking-tight text-[var(--navy)]">PFOS Demo Data Generator</h1><p className="text-sm leading-relaxed text-[var(--muted)]">Realistic Indonesian examples in a separate, clearly marked demo workspace.</p></div></div>
+    <InternalWorkspaceNav role="super_admin"/>
+    <div className="mb-6 flex items-start gap-4"><div className="rounded-2xl bg-amber-100 p-3 text-amber-800"><Database size={24}/></div><div><span className="dash-label">SUPER ADMIN TOOLS</span><h1 className="my-2 text-3xl font-semibold tracking-tight text-[var(--navy)]">PFOS Demo Data Generator</h1><p className="text-sm leading-relaxed text-[var(--muted)]">Realistic Indonesian examples in a separate, clearly marked demo workspace.</p></div></div>
     <section className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-relaxed text-amber-950"><div className="mb-2 flex items-center gap-2 font-semibold"><ShieldCheck size={18}/> DEMO DATA — isolated from live workspaces</div><p>These samples are stored only in the demo tables. No live companies, projects, applications, accounts, files, or messages are created or modified. Introducer names are sample identities, not sign-in accounts. Document entries are sample metadata, not downloadable PDFs.</p></section>
     <div className="mb-6 flex flex-wrap gap-3">
       <Button className="h-11 rounded-xl bg-[var(--navy)] px-5 text-white hover:bg-[var(--navy-deep)]" disabled={busy || loading || failed || !!batch || preview.length !== 100} onClick={generate}><Database/> {busy ? 'Working…' : 'Generate Demo Data'}</Button>
