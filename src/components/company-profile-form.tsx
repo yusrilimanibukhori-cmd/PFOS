@@ -37,9 +37,15 @@ export function CompanyProfileForm() {
     if (error) {
       setNotice(error.message);
     } else if (referralCode.trim() && !data.referral_id) {
-      const { data: linked, error: linkError } = await supabase.rpc('link_company_referral', { p_company_profile_id: data.id, p_referral_code: referralCode.trim() });
-      if (linkError || !linked) setNotice('Company profile saved, but that referral code could not be linked. Check the code with your introducer.');
-      else { setReferralLinked(true); setReferralCode(''); setNotice('Company profile saved and referral linked.'); }
+      const { data: result, error: linkError } = await supabase.rpc('link_company_referral_with_warning', { p_company_profile_id: data.id, p_referral_code: referralCode.trim() });
+      if (linkError || (result !== 'linked' && result !== 'name_mismatch')) setNotice('Company profile saved, but that referral code could not be linked. Check the code with your introducer.');
+      else {
+        setReferralLinked(true);
+        setReferralCode('');
+        setNotice(result === 'name_mismatch'
+          ? 'Company profile saved and referral linked. Warning: Your company name differs from the name originally registered for this referral. You can still continue.'
+          : 'Company profile saved and referral linked.');
+      }
     } else {
       setReferralLinked(Boolean(data.referral_id));
       setNotice('Company profile saved.');
@@ -63,7 +69,7 @@ export function CompanyProfileForm() {
             <label className="company-field wide">Introducer referral code{referralLinked ? <span className="referral-linked-note"><ShieldCheck size={14}/> Referral linked to your company profile</span> : <><input value={referralCode} onChange={event => setReferralCode(event.target.value)} placeholder="Enter the code shared by your introducer"/><small className="referral-code-help">Optional · linking a referral does not change ownership of your company or applications.</small></>}</label>
           </div>
           <div className="company-form-foot"><span><ShieldCheck size={15}/> Visible to you and authorised PFOS reviewers; a linked introducer can view company details.</span><button className="button button-navy" disabled={busy}>{busy ? 'Saving…' : 'Save company profile'} <ArrowRight size={15}/></button></div>
-          {notice && <small className="notice-text">{notice}</small>}
+          {notice && <small className="notice-text" role="status">{notice}</small>}
         </form>
         <p className="company-disclaimer">Company profile information supports project facilitation and is not a financing application. Please do not submit confidential information at this stage.</p>
       </div>
