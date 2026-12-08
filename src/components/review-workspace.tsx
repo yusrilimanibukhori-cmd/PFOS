@@ -114,7 +114,7 @@ function ReviewApplicationContent({ role, application, project, company, notes, 
     <InternalWorkspaceNav role={role}/>
     <Link className="company-back" href="/review/applications"><ArrowLeft size={14}/> Back to review queue</Link>
     <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> APPLICATION REVIEW · {internalRoleLabels[role].toUpperCase()}</div><h1>{application.application_number}</h1><p>{project?.project_name ?? 'Project details unavailable'} · Received {new Date(application.created_at).toLocaleDateString()}</p></div></div>
-    <LiveApplicationBusinessSummary applicationId={applicationId} status={application.status}/>
+    <LiveApplicationBusinessSummary applicationId={applicationId} status={application.status} showFunding/>
     <div className="review-status-editor"><label>Application status<select value={status} onChange={event => setStatus(event.target.value)}>{workflowStatuses.map(value => <option key={value} value={value}>{applicationStatusLabel(value)}</option>)}</select></label><button className="button button-navy" onClick={saveStatus} disabled={busy || status === application.status}>{busy ? 'Saving…' : 'Update status'}</button>{notice && <small>{notice}</small>}</div>
     <ReviewerAssignment applicationId={applicationId}/>
     <ApplicationWorkflow applicationId={applicationId} currentStatus={application.status}/><MeetingPanel applicationId={applicationId} canManage/>

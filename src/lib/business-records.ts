@@ -27,7 +27,7 @@ export const documentColumns: BusinessColumn[] = [
 ];
 
 export async function loadBusinessApplications(applicationId?: string): Promise<BusinessRow[]> {
-  let query = supabase.from('funding_applications').select('id,application_number,project_id,status,updated_at,created_at').order('created_at', { ascending: false });
+  let query = supabase.from('funding_applications').select('id,application_number,project_id,status,updated_at,created_at,funding_purpose,expected_tenor_months,use_of_funds').order('created_at', { ascending: false });
   if (applicationId) query = query.eq('id', applicationId);
   const { data: apps, error } = await query;
   if (error) throw error;
@@ -44,6 +44,6 @@ export async function loadBusinessApplications(applicationId?: string): Promise<
     const company = companies?.find(company => company.id === project?.company_profile_id);
     const referral = referrals?.find(referral => referral.id === company?.referral_id);
     const introducer = profiles?.find(profile => profile.id === referral?.introduced_by);
-    return { key: app.id, values: { number: app.application_number, company: company?.company_name, project: project?.project_name, industry: project?.industry, country: project?.country, funding: project?.funding_requirement, introducer: introducer?.full_name || (company && !company.referral_id ? 'Not linked' : 'Not available under current access'), status: app.status, updated: app.updated_at ?? app.created_at } };
+    return { key: app.id, values: { number: app.application_number, company: company?.company_name, project: project?.project_name, industry: project?.industry, country: project?.country, funding: project?.funding_requirement, introducer: introducer?.full_name || (company && !company.referral_id ? 'Not linked' : 'Not available under current access'), status: app.status, updated: app.updated_at ?? app.created_at, funding_purpose: app.funding_purpose, expected_tenor_months: app.expected_tenor_months?.toString(), use_of_funds: app.use_of_funds } };
   });
 }

@@ -9,6 +9,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { CompanyProfileFields, emptyCompanyProfile } from '@/components/company-profile-fields';
+import { ApplicationFundingFields } from '@/components/application-funding-fields';
+import { emptyApplicationFunding } from '@/lib/application-funding';
 import { ProjectOverviewFields, emptyProjectOverview } from '@/components/project-overview-fields';
 import { intakeConversionSchema, type IntakeContext, type IntakeConversionValues, type IntakeSource } from '@/lib/intake-conversion';
 
@@ -18,7 +20,7 @@ export function IntakeConversionDialog({ source, onConverted }: { source: Intake
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
-  const { register, handleSubmit, reset, watch, setValue, formState: { isSubmitting, errors } } = useForm<IntakeConversionValues>({ resolver: zodResolver(intakeConversionSchema), defaultValues: { project: emptyProjectOverview } });
+  const { register, handleSubmit, reset, watch, setValue, formState: { isSubmitting, errors } } = useForm<IntakeConversionValues>({ resolver: zodResolver(intakeConversionSchema), defaultValues: { project: emptyProjectOverview, funding: emptyApplicationFunding } });
   const companyValues = watch('company');
 
   useEffect(() => {
@@ -37,6 +39,7 @@ export function IntakeConversionDialog({ source, onConverted }: { source: Intake
       } : { ...emptyProjectOverview, project_description: source.record.message };
       reset({
         project,
+        funding: emptyApplicationFunding,
         company: next.company ? undefined : {
           ...emptyCompanyProfile,
           ...(source.type === 'contact' ? { company_name: source.record.organization ?? '', contact_person: source.record.name, email: source.record.email, phone_number: source.record.phone ?? '', company_description: source.record.message } : { contact_person: next.owner_name ?? '', email: next.owner_email ?? '', industry: source.record.sector }),
@@ -52,7 +55,7 @@ export function IntakeConversionDialog({ source, onConverted }: { source: Intake
     setError('');
     const { data, error: conversionError } = await supabase.rpc('convert_pfos_intake', {
       p_source_type: source.type, p_source_id: source.record.id,
-      p_company: values.company ?? {}, p_project: values.project,
+      p_company: values.company ?? {}, p_project: { ...values.project, ...values.funding },
     });
     if (conversionError) { setError(conversionError.message); return; }
     setContext(data as IntakeContext);
@@ -65,6 +68,7 @@ export function IntakeConversionDialog({ source, onConverted }: { source: Intake
     errors.company?.contact_person?.message, errors.company?.position?.message, errors.company?.email?.message, errors.company?.phone_number?.message,
     errors.project?.project_name?.message, errors.project?.project_type?.message, errors.project?.country?.message,
     errors.project?.industry?.message, errors.project?.funding_requirement?.message, errors.project?.project_description?.message,
+    errors.funding?.funding_purpose?.message, errors.funding?.expected_tenor_months?.message, errors.funding?.use_of_funds?.message,
   ].find(Boolean);
   return <Dialog open={open} onOpenChange={value => { if (!isSubmitting) setOpen(value); }}>
     <DialogTrigger asChild><Button variant="outline" className="mt-4 h-9 rounded-xl border-[var(--line)] bg-white text-xs text-[var(--navy)] hover:bg-[var(--paper)]">Review / convert <ArrowRight size={14}/></Button></DialogTrigger>
@@ -76,6 +80,7 @@ export function IntakeConversionDialog({ source, onConverted }: { source: Intake
         {context.company ? <p className="mb-6 rounded-xl bg-white p-4 text-sm text-[var(--muted)]">Use existing company: <b className="text-[var(--navy)]">{context.company.company_name}</b>. Its details and referral attribution will not be overwritten.</p> : <div className="company-form-grid mb-6"><CompanyProfileFields values={companyValues ?? emptyCompanyProfile} onChange={(name, value) => setValue(`company.${name}`, value, { shouldValidate: true })}/></div>}
         <h3 className="mb-3 text-base font-semibold text-[var(--navy)]">Project</h3>
         <div className="company-form-grid"><ProjectOverviewFields register={name => register(`project.${name}`)} showStatus={false}/></div>
+        <div className="mt-6"><ApplicationFundingFields register={name => register(`funding.${name}`)}/></div>
         {validationMessage && <p role="alert" className="mt-3 text-sm text-red-800">{String(validationMessage)}</p>}
         <div className="company-form-foot"><span>Creates a submitted project and funding application in the existing review workflow.</span><button className="button button-navy" disabled={isSubmitting}>{isSubmitting ? 'Converting…' : 'Create funding application'} <ArrowRight size={14}/></button></div>
       </form> : null}
