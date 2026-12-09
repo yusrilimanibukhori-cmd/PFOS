@@ -3,16 +3,17 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Building2, BriefcaseBusiness, ClipboardList, Copy, Handshake, LayoutDashboard, ShieldCheck, Pencil, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, BriefcaseBusiness, ClipboardList, Copy, Files, Handshake, LayoutDashboard, ShieldCheck, Pencil, Trash2, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { DashboardMetricCard } from '@/components/dashboard-metric-card';
 import { IntroducerDashboardAnalytics } from '@/components/introducer-dashboard-analytics';
+import { IntroducerDocumentRegister } from '@/components/introducer-document-register';
 import { LiveApplicationBusinessSummary } from '@/components/application-business-summary';
 import { BusinessRecordTable } from '@/components/business-record-table';
 import { applicationColumns, companyColumns, projectColumns } from '@/lib/business-records';
 import { RecordStatusBadge } from '@/components/record-status-badge';
 
-type Section = 'dashboard' | 'companies' | 'projects' | 'applications' | 'referrals';
+type Section = 'dashboard' | 'companies' | 'projects' | 'applications' | 'referrals' | 'documents';
 type Referral = { id: string; referral_code: string; company_name: string; country: string; industry: string; website: string | null; company_description: string; legal_entity_type: string; contact_person: string; position: string; email: string; phone_number: string; claimed_company_profile_id: string | null; referral_status: string; created_at: string; updated_at: string };
 type Company = { id: string; company_name: string; industry: string; country: string; contact_person: string };
 type Project = { id: string; company_profile_id: string; project_name: string; industry: string; country: string; funding_requirement: string; project_status: string; created_at: string };
@@ -26,6 +27,7 @@ const sections: { id: Section; label: string; href: string; icon: typeof LayoutD
   { id: 'companies', label: 'Companies', href: '/introducer/companies', icon: Building2 },
   { id: 'projects', label: 'Projects', href: '/introducer/projects', icon: BriefcaseBusiness },
   { id: 'applications', label: 'Applications', href: '/introducer/applications', icon: ClipboardList },
+  { id: 'documents', label: 'Documents', href: '/introducer/documents', icon: Files },
 ];
 
 async function loadWorkspace(userId: string): Promise<WorkspaceData> {
@@ -84,15 +86,16 @@ function WorkspaceContent({ section, userId }: { section: Section; userId: strin
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let alive = true;
+    if (section === 'documents') return;
     loadWorkspace(userId).then(result => { if (alive) { setData(result); setLoading(false); } });
     return () => { alive = false; };
-  }, [userId]);
+  }, [section, userId]);
   const title = sections.find(item => item.id === section)?.label ?? 'Dashboard';
   return <main className="company-page introducer-page"><div className="topline"><div className="wrap top-inner"><span>Independent project finance facilitation · Indonesia</span><Link href="/#member">Member workspace <ArrowRight size={13}/></Link></div></div><div className="wrap introducer-wrap">
     <Link className="company-back" href="/#member"><ArrowLeft size={14}/> Back to member dashboard</Link>
     <div className="introducer-heading"><div><div className="eyebrow dark"><span className="eyebrow-line"/> CAPITAL INTRODUCER WORKSPACE</div><h1>{title}</h1><p>Track only the companies and opportunities attributed to your introductions.</p></div><span className="introducer-readonly"><ShieldCheck size={14}/> View-only applicant records</span></div>
     <IntroducerWorkspaceNavigation/>
-    {loading ? <div className="introducer-empty">Loading workspace records…</div> : <WorkspaceView section={section} data={data} userId={userId}/>}
+    {section === 'documents' ? <IntroducerDocumentRegister/> : loading ? <div className="introducer-empty">Loading workspace records…</div> : <WorkspaceView section={section} data={data} userId={userId}/>}
     <p className="introducer-disclaimer">PFOS is an independent facilitation platform, not a bank, lender or funding provider. Application decisions remain with the applicant and authorised reviewers.</p>
   </div></main>;
 }
