@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AccountActivationGate } from "@/components/account-activation-gate";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 import "./introducer/introducer.css";
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}<Toaster richColors /></body>
+      <body><AccountActivationGate>{children}</AccountActivationGate><Toaster richColors /></body>
     </html>
   );
 }

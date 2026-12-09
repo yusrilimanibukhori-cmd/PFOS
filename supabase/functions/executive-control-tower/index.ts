@@ -24,6 +24,9 @@ Deno.serve(async req => {
     const client = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: auth, error: authError } = await client.auth.getUser(token);
     if (authError || !auth.user) return response({ error: 'Invalid or expired session' }, 401);
+    const { data: profile, error: profileError } = await client.from('profiles').select('is_active').eq('id', auth.user.id).maybeSingle();
+    if (profileError) throw profileError;
+    if (!profile?.is_active) return response({ error: 'Your account has been deactivated. Please contact the PFOS administrator.' }, 403);
     const { data: access, error: roleError } = await client.from('internal_user_roles').select('role').eq('user_id', auth.user.id).maybeSingle();
     if (roleError) throw roleError;
     if (access?.role !== 'super_admin') {
