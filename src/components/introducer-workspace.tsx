@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Building2, BriefcaseBusiness, ClipboardList, Copy, Handshake, LayoutDashboard, ShieldCheck, Pencil, Trash2, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { DashboardMetricCard } from '@/components/dashboard-metric-card';
 import { IntroducerDashboardAnalytics } from '@/components/introducer-dashboard-analytics';
 import { LiveApplicationBusinessSummary } from '@/components/application-business-summary';
 import { BusinessRecordTable } from '@/components/business-record-table';
@@ -106,7 +107,7 @@ function WorkspaceView({ section, data, userId }: { section: Section; data: Work
 
 function DashboardView({ data }: { data: WorkspaceData }) {
   const cards = [{ label: 'TOTAL REFERRALS', value: data.referrals.length, icon: Building2 }, { label: 'ACTIVE REFERRALS', value: data.referrals.filter(referral => referral.referral_status !== 'application_submitted').length, icon: Handshake }, { label: 'LINKED PROJECTS', value: data.projects.length, icon: BriefcaseBusiness }, { label: 'APPLICATIONS', value: data.applications.length, icon: ClipboardList }];
-  return <><div className="introducer-stats">{cards.map(card => { const Icon = card.icon; return <article key={card.label}><div className="introducer-stat-icon"><Icon size={18}/></div><span>{card.label}</span><b>{card.value}</b></article>; })}</div><section className="introducer-panel"><div className="introducer-panel-head"><div><span className="dash-label">LATEST ACTIVITY</span><h2>Referral tracking</h2></div><Link href="/introducer/referrals">View all <ArrowRight size={14}/></Link></div>{data.referrals.length ? data.referrals.slice(0, 5).map(referral => <ReferralRow key={referral.id} referral={referral}/>) : <EmptyState title="No referrals registered yet" copy="Register a company referral to create a secure referral code and begin tracking." link="/introducer/companies" action="Register a company"/>}</section><div className="introducer-shortcuts">{sections.slice(1).map(item => <Link href={item.href} key={item.id}><span>{item.label}</span><ArrowRight size={15}/></Link>)}</div></>;
+  return <><div className="dashboard-metric-grid mb-4">{cards.map((card, index) => <DashboardMetricCard key={card.label} label={card.label} value={card.value} icon={card.icon} index={index}/>)}</div><section className="introducer-panel"><div className="introducer-panel-head"><div><span className="dash-label">LATEST ACTIVITY</span><h2>Referral tracking</h2></div><Link href="/introducer/referrals">View all <ArrowRight size={14}/></Link></div>{data.referrals.length ? data.referrals.slice(0, 5).map(referral => <ReferralRow key={referral.id} referral={referral}/>) : <EmptyState title="No referrals registered yet" copy="Register a company referral to create a secure referral code and begin tracking." link="/introducer/companies" action="Register a company"/>}</section><div className="introducer-shortcuts">{sections.slice(1).map(item => <Link href={item.href} key={item.id}><span>{item.label}</span><ArrowRight size={15}/></Link>)}</div></>;
 }
 
 function CompaniesView({ data, userId }: { data: WorkspaceData; userId: string }) {

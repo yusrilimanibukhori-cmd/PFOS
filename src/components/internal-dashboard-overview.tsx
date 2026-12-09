@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CalendarDays, ClipboardList, Inbox, Users } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { DashboardMetricCard } from '@/components/dashboard-metric-card';
 
 type StatusChange = { id: string; application_id: string; status: string; changed_at: string; application_number: string };
 
@@ -46,7 +47,7 @@ export function InternalDashboardOverview() {
     { label: 'OPEN LEADS', value: totals.leads, icon: Users },
   ];
   return <div className="dashboard-insights internal-insights">
-    <div className="dashboard-metric-grid">{metrics.map(metric => { const Icon = metric.icon; return <article className="dashboard-metric-card" key={metric.label}><span className="dashboard-activity-icon"><Icon size={16}/></span><span className="dashboard-metric-label">{metric.label}</span><b>{loading ? '—' : metric.value}</b></article>; })}</div>
+    <div className="dashboard-metric-grid">{metrics.map((metric, index) => <DashboardMetricCard key={metric.label} label={metric.label} value={loading ? '—' : metric.value} icon={metric.icon} index={index}/>)}</div>
     <section className="dashboard-insight-panel"><div className="dashboard-insight-heading"><div><span className="dash-label">RECENT STATUS CHANGES</span><h3>Application workflow activity</h3></div><Link href="/review/applications">Review queue <ArrowRight size={14}/></Link></div>{loading ? <p className="dashboard-insight-empty">Loading status changes…</p> : changes.length ? <div className="dashboard-activity-list">{changes.map(change => <Link className="dashboard-activity-row" href={`/review/applications/${change.application_id}`} key={change.id}><span className="dashboard-activity-icon"><ClipboardList size={15}/></span><span className="dashboard-activity-copy"><b>{change.application_number} · {change.status.replaceAll('_', ' ')}</b><time dateTime={change.changed_at}>{new Date(change.changed_at).toLocaleString()}</time></span><ArrowRight size={14}/></Link>)}</div> : <p className="dashboard-insight-empty">Application status updates will appear here.</p>}</section>
   </div>;
 }
