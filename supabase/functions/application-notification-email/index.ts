@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
         from,
         to: [data.recipient],
         subject: `PFOS: ${data.subject}`,
-        text: `${data.message}\n\nSign in to your PFOS workspace for details.\n\nPFOS`,
+        text: `Hello,\n\n${data.message}\n\nPlease sign in to your PFOS workspace for details.\n\nRegards,\nPFOS`,
       }),
       signal: AbortSignal.timeout(5000),
     });
