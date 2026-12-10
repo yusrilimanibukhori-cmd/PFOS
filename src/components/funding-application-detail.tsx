@@ -9,6 +9,7 @@ import { ApplicationBusinessSummary } from '@/components/application-business-su
 import { FundingDocuments } from '@/components/funding-documents';
 import { ApplicationWorkflow } from '@/components/application-workflow';
 import { MeetingPanel } from '@/components/meeting-management';
+import { ApplicantAmendment } from '@/components/application-amendment';
 
 export function FundingApplicationDetail({ applicationId }: { applicationId: string }) {
   const [application, setApplication] = useState<BusinessRow | null>(null);
@@ -24,6 +25,7 @@ export function FundingApplicationDetail({ applicationId }: { applicationId: str
     <Link className="company-back" href="/applications"><ArrowLeft size={14}/> Back to applications</Link>
     <div className="company-heading"><div className="company-title-icon"><ClipboardCheck size={20}/></div><div><div className="eyebrow dark"><span className="eyebrow-line"/> FUNDING APPLICATION</div><h1>{application.values.number}</h1><p>{application.values.project ?? 'Project information not available'}</p></div></div>
     <ApplicationBusinessSummary row={application} showFunding/>
+    <ApplicantAmendment applicationId={application.key} submitted={application.values.status !== 'draft'}/>
     <ApplicationWorkflow applicationId={application.key} currentStatus={application.values.status ?? ''}/><MeetingPanel applicationId={application.key}/><FundingDocuments applicationId={application.key}/>
     <p className="company-disclaimer">The application reference confirms receipt only. It does not constitute a funding offer, approval or guarantee. Any capital provider makes independent decisions.</p>
   </div></main>;
