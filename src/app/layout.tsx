@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { AccountActivationGate } from "@/components/account-activation-gate";
-import { LanguageProvider } from "@/components/language-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 import "./introducer/introducer.css";
 import "./reviewer-assignment.css";
 import "./workspace-navigation.css";
-import "@/components/language-selector.css";
 
 export const metadata: Metadata = {
   title: "PFOS | Project Finance Operating System — KCCSPI",
@@ -16,7 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body><LanguageProvider><AccountActivationGate>{children}</AccountActivationGate><Toaster richColors /></LanguageProvider></body>
+      <body><AccountActivationGate>{children}</AccountActivationGate><Toaster richColors /></body>
     </html>
   );
 }
