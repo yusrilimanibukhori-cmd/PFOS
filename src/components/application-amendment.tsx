@@ -3,6 +3,7 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { useLanguage } from '@/components/language-provider';
 
 type AmendmentState = {
   state: string;
@@ -56,6 +57,7 @@ async function loadAmendment(applicationId: string): Promise<AmendmentState> {
 }
 
 export function ApplicantAmendment({ applicationId, submitted }: { applicationId: string; submitted: boolean }) {
+  const { t } = useLanguage();
   const [amendment, setAmendment] = useState<AmendmentState | null>(null);
   const [reason, setReason] = useState('');
   const [requestedChanges, setRequestedChanges] = useState('');
@@ -119,7 +121,7 @@ export function ApplicantAmendment({ applicationId, submitted }: { applicationId
   return <section className="review-card mb-5">
     <span className="dash-label">APPLICATION AMENDMENT</span>
     {amendment.state === 'approved' ? <>
-      <h2 className="mt-2">Amendment approved · one-time edit</h2>
+      <h2 className="mt-2">{t('amendmentApproved')}</h2>
       <form className="company-form mt-4" onSubmit={save}>
         <div className="company-form-grid">
           <label className="company-field">Project Name<input required maxLength={200} value={values.project_name} onChange={change('project_name')} placeholder="Project or opportunity name"/></label>

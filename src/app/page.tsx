@@ -11,12 +11,15 @@ import { MemberWorkspaceNavigation } from '@/components/member-workspace-navigat
 import { ContactLeadForm } from '@/components/contact-lead-form';
 import { BusinessRecordTable } from '@/components/business-record-table';
 import { AccountAccessNotice, useAccountActivation } from '@/components/account-activation-gate';
+import { LanguageSelector } from '@/components/language-selector';
+import { useLanguage } from '@/components/language-provider';
 
 type Project = { id: string; project_name: string; sector: string; location: string; funding_amount: string; status: string; created_at: string };
 const links = [['About', '#about'], ['Why KCCSPI', '#why-kccspi'], ['Services', '#services'], ['Funding process', '#process'], ['Introducer program', '#introducers'], ['Contact', '#contact']];
 
 export default function Home() {
   const { status: accountStatus } = useAccountActivation();
+  const { t } = useLanguage();
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<{ full_name: string | null; role: string } | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -78,8 +81,8 @@ export default function Home() {
   return <main>
     <div className="topline"><div className="wrap top-inner"><span>Independent project finance facilitation · Indonesia</span><a href="#contact">Speak with our team <ArrowUpRight size={13}/></a></div></div>
     <header className="site-header"><div className="wrap nav-wrap"><a className="brand" href="#home" aria-label="PFOS home"><span className="brand-symbol"><span/><span/><span/></span><span className="brand-type"><b>PFOS</b><small>BY KCCSPI</small></span></a>
-      <nav className={mobileOpen ? 'nav-links open' : 'nav-links'}>{links.map(([label, href]) => <a onClick={() => setMobileOpen(false)} key={href} href={href}>{label}</a>)}</nav>
-      <div className="nav-actions"><button className="login-link" onClick={() => session ? document.getElementById('member')?.scrollIntoView({ behavior: 'smooth' }) : setAuthOpen(true)}>{session ? 'Member portal' : 'Login'} <ArrowUpRight size={15}/></button><a href="#contact" className="nav-cta">Start a conversation <ArrowRight size={15}/></a></div>
+      <nav className={mobileOpen ? 'nav-links open' : 'nav-links'}>{links.map(([label, href], index) => <a onClick={() => setMobileOpen(false)} key={href} href={href}>{[t('navAbout'), t('navWhy'), t('navServices'), t('navProcess'), t('navIntroducer'), t('navContact')][index] ?? label}</a>)}</nav>
+      <div className="nav-actions"><LanguageSelector/><button className="login-link" onClick={() => session ? document.getElementById('member')?.scrollIntoView({ behavior: 'smooth' }) : setAuthOpen(true)}>{session ? t('memberPortal') : t('login')} <ArrowUpRight size={15}/></button><a href="#contact" className="nav-cta">{t('startConversation')} <ArrowRight size={15}/></a></div>
       <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Toggle navigation">{mobileOpen ? <X/> : <Menu/>}</button></div></header>
 
     <section id="home" className="hero"><div className="hero-lines"/><div className="wrap hero-grid"><div className="hero-copy"><div className="eyebrow"><span className="eyebrow-line"/> PROJECT FINANCE OPERATING SYSTEM</div><h1>Good projects deserve<br/>a <em>clearer path</em> to capital.</h1><p className="hero-desc">A considered approach to project readiness and capital introductions—built for the people shaping Indonesia’s next chapter.</p><div className="hero-actions"><a className="button button-gold" href="#process">Explore the process <ArrowRight size={16}/></a><a className="text-link" href="#about">How we work <ArrowDown size={15}/></a></div><div className="hero-note"><ShieldCheck size={17}/><span>Independent facilitation. No funding guarantees.</span></div></div>

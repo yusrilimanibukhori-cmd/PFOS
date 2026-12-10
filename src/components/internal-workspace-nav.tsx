@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { InternalRole } from '@/lib/internal-roles';
+import { LanguageSelector } from '@/components/language-selector';
+import { useLanguage } from '@/components/language-provider';
 
 const operationalLinks = [
   ['/review', 'Dashboard'],
@@ -27,12 +29,14 @@ const adminLinks = [
 
 export function InternalWorkspaceNav({ role }: { role: InternalRole }) {
   const pathname = usePathname();
+  const { t } = useLanguage();
   const links = role === 'super_admin' ? [...operationalLinks, ...adminLinks] : operationalLinks;
-  return <nav className="workspace-navigation internal-workspace-navigation" aria-label="Internal Workspace">
-    <span className="workspace-navigation-title">Internal Workspace</span>
+  const labels: Record<string, string> = { Dashboard: t('dashboard'), Applications: t('applications'), Companies: t('companies'), Projects: t('projects'), 'Capital Introducers': t('navIntroducer'), Documents: t('documents'), Meetings: t('meetings'), Leads: t('leads'), Notifications: t('notifications'), 'Control Tower': t('controlTower'), Users: t('users'), Roles: t('roles'), 'Audit Logs': t('auditLogs'), Settings: t('settings') };
+  return <nav className="workspace-navigation internal-workspace-navigation" aria-label={t('internalWorkspace')}>
+    <span className="workspace-navigation-title">{t('internalWorkspace')}</span><LanguageSelector/>
     <div className="review-nav">{links.map(([href, label]) => {
       const selected = pathname === href || (href === '/review/applications' && (pathname.startsWith(`${href}/`) || pathname === '/review/pending'));
-      return <Link key={href} className={selected ? 'selected' : ''} aria-current={selected ? 'page' : undefined} href={href}>{label}</Link>;
+      return <Link key={href} className={selected ? 'selected' : ''} aria-current={selected ? 'page' : undefined} href={href}>{labels[label] ?? label}</Link>;
     })}</div>
   </nav>;
 }
