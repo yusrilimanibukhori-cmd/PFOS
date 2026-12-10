@@ -18,7 +18,6 @@ const id: Record<TranslationKey, string> = {
   requiredDocuments: 'Dokumen Wajib', recommendedDocuments: 'Dokumen yang Disarankan', executiveReadiness: 'Kesiapan eksekutif', completeness: 'Kelengkapan', uploaded: 'Diunggah', missing: 'Belum ada',
   readyExecutive: 'Siap untuk Tinjauan Eksekutif', conditionallyReady: 'Siap dengan Syarat', incomplete: 'Belum Lengkap', averageReadiness: 'Skor kesiapan rata-rata', topMissing: 'Dokumen yang paling sering belum ada',
   signOutButton: 'Keluar', noResults: 'Tidak ada data ditemukan', loading: 'Memuat…', save: 'Simpan', update: 'Perbarui', search: 'Cari', status: 'Status', submitted: 'Dikirim',
-  close: 'Tutup', registrationIntro: 'Pilih jalur pendaftaran dan buat profil PFOS dasar.', yourName: 'Nama Anda', passwordHint: 'Minimal 8 karakter', existingMember: 'Sudah menjadi anggota? Masuk', newToPfos: 'Baru di PFOS? Buat akun', accountDisclaimer: 'Akun Anda hanya untuk fasilitasi proyek. KCCSPI tidak menawarkan atau menjamin pendanaan.',
 };
 export default id;
 export { id };
