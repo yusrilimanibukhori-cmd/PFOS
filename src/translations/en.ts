@@ -18,6 +18,7 @@ const en = {
   requiredDocuments: 'Required Documents', recommendedDocuments: 'Recommended Documents', executiveReadiness: 'Executive readiness', completeness: 'Completeness', uploaded: 'Uploaded', missing: 'Missing',
   readyExecutive: 'Ready for Executive Review', conditionallyReady: 'Conditionally Ready', incomplete: 'Incomplete', averageReadiness: 'Average readiness score', topMissing: 'Top missing documents',
   signOutButton: 'Sign out', noResults: 'No records found', loading: 'Loading…', save: 'Save', update: 'Update', search: 'Search', status: 'Status', submitted: 'Submitted',
+  close: 'Close', registrationIntro: 'Choose your registration pathway and create a basic PFOS profile.', yourName: 'Your name', passwordHint: 'At least 8 characters', existingMember: 'Already a member? Sign in', newToPfos: 'New to PFOS? Create an account', accountDisclaimer: 'Your account is for project facilitation only. KCCSPI does not offer or guarantee financing.',
 } as const;
 export default en;
 export type TranslationKey = keyof typeof en;
