@@ -5,14 +5,40 @@ const headers = { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Con
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
 
 type App = { id: string; project_id: string; application_number: string; status: string; created_at: string; introducer_id?: string };
-type Project = { id: string; project_name: string; company_profile_id: string; industry: string };
+type Project = { id: string; project_name: string; company_profile_id: string; industry: string; project_type: string };
 type Company = { id: string; company_name: string; referral_id: string | null };
+type ReadinessDocument = { id: string; application_id: string; storage_path: string };
+type RequirementGroup = 'Corporate' | 'Financial' | 'Legal' | 'Project' | 'Supporting';
 type Referral = { id: string; introduced_by: string };
 type Profile = { id: string; full_name: string | null };
 type Meeting = { id: string; status: string; scheduled_at: string };
 type DemoRow = { id: string; batch_id: string; entity_type: string; record_data: Record<string, string> };
 const statusNames = ['draft', 'submitted', 'preliminary_review', 'document_verification', 'readiness_assessment', 'management_review', 'meeting_scheduled', 'due_diligence', 'funding_consideration', 'approved', 'rejected', 'on_hold'];
 const label = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+const readinessGroups: RequirementGroup[] = ['Corporate', 'Financial', 'Legal', 'Project', 'Supporting'];
+const coalDocuments: Record<RequirementGroup, string[]> = {
+  Corporate: ['Company Profile','NIB','NPWP','Deed of Incorporation','Latest Amendment Deed','Ministry Approval','Shareholder Structure','Management Structure'],
+  Financial: ['Financial Statements','Bank Statements','Existing Debt List'],
+  Legal: ['IUP','RKAB','Environmental Approval','Land Use Evidence'],
+  Project: ['Executive Summary','Production Plan','CAPEX Breakdown','Funding Requirement'],
+  Supporting: ['Management Profile'],
+};
+const baselineDocuments: Record<RequirementGroup, string[]> = {
+  Corporate: ['Company Profile','NIB','NPWP','Deed of Incorporation','Latest Amendment Deed','Shareholder Structure','Management Structure'],
+  Financial: ['Financial Statements','Bank Statements','Existing Debt List','Tax Compliance Evidence'],
+  Legal: ['Major Licenses','Land Ownership / Land Use Evidence (if applicable)','Material Agreements','Litigation Declaration'],
+  Project: ['Executive Summary','Project Description','Funding Requirement','CAPEX Breakdown','Use of Funds','Project Timeline','Expected Funding Structure'],
+  Supporting: ['Management Profile','Organizational Structure','Key Personnel CV','Supporting Photos / Drawings (if applicable)'],
+};
+const requirementId = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const normalizeIndustry = (value: string) => {
+  const normalized = value.trim().toLowerCase();
+  if (normalized.includes('min')) return 'Mining';
+  if (normalized.includes('energy') || normalized.includes('power') || normalized.includes('renewable')) return 'Energy';
+  if (normalized.includes('infrastructure') || normalized.includes('transport') || normalized.includes('utility')) return 'Infrastructure';
+  return normalized === 'mining' ? 'Mining' : normalized === 'energy' ? 'Energy' : normalized === 'infrastructure' ? 'Infrastructure' : 'Other';
+};
+const getRequirements = (project: Project) => normalizeIndustry(project.industry) === 'Mining' && project.project_type.trim().toLowerCase() === 'coal mining' ? coalDocuments : baselineDocuments;
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
@@ -50,15 +76,16 @@ Deno.serve(async req => {
       if (error) throw error;
       return count ?? 0;
     }
-    const [apps, projects, companies, referrals, introducers, meetings, documentCount, leadCount, documentsResult, historyResult, leadsResult, auditResult, demoRows] = await Promise.all([
+    const [apps, projects, companies, referrals, introducers, meetings, documentCount, leadCount, documentsResult, readinessDocuments, historyResult, leadsResult, auditResult, demoRows] = await Promise.all([
       allRows<App>('funding_applications', 'id,project_id,application_number,status,created_at'),
-      allRows<Project>('projects', 'id,project_name,company_profile_id,industry'),
+      allRows<Project>('projects', 'id,project_name,company_profile_id,industry,project_type'),
       allRows<Company>('company_profiles', 'id,company_name,referral_id'),
       allRows<Referral>('company_referrals', 'id,introduced_by'),
       allRows<Profile>('profiles', 'id,full_name', 'capital_introducer'),
       allRows<Meeting>('application_meetings', 'id,status,scheduled_at'),
       count('funding_application_documents'), count('contact_leads'),
       client.from('funding_application_documents').select('id,application_id,file_name,category,uploaded_at').order('uploaded_at', { ascending: false }).limit(6),
+      allRows<ReadinessDocument>('funding_application_documents', 'id,application_id,storage_path'),
       allRows<{ id: string; application_id: string; status: string; changed_at: string }>('funding_application_status_history', 'id,application_id,status,changed_at'),
       client.from('contact_leads').select('id,name,organization,submitted_at').order('submitted_at', { ascending: false }).limit(6),
       client.from('application_audit_logs').select('id,application_id,summary,entity_type,created_at').order('created_at', { ascending: false }).limit(6),
@@ -82,6 +109,7 @@ Deno.serve(async req => {
       project_name: row.record_data.project_name,
       company_profile_id: '',
       industry: row.record_data.industry || 'Unspecified',
+      project_type: row.record_data.project_type || 'Other',
     }))];
     const analyticsIntroducers: Profile[] = [...introducers, ...demoGroup('capital_introducers').map(row => ({
       id: demoId(row, row.record_data.record_key), full_name: row.record_data.name,
@@ -89,6 +117,34 @@ Deno.serve(async req => {
     const analyticsMeetings: Meeting[] = [...meetings, ...demoGroup('meetings').map(row => ({
       id: demoId(row, row.record_data.record_key), status: row.record_data.status, scheduled_at: row.record_data.scheduled_at,
     }))];
+    const projectById = new Map(projects.map(project => [project.id, project]));
+    const uploadedByApplication = new Map<string, Set<string>>();
+    for (const document of readinessDocuments) {
+      const ids = uploadedByApplication.get(document.application_id) ?? new Set<string>();
+      ids.add(document.storage_path.split('/')[2]);
+      uploadedByApplication.set(document.application_id, ids);
+    }
+    const assessedApplications = apps.filter(app => !['draft','approved','rejected'].includes(app.status));
+    const readinessRows = assessedApplications.map(app => {
+      const project = projectById.get(app.project_id);
+      const matrix = project ? getRequirements(project) : baselineDocuments;
+      const uploaded = uploadedByApplication.get(app.id) ?? new Set<string>();
+      const categoryScores = readinessGroups.map(group => {
+        const names = matrix[group];
+        return names.length ? names.filter(name => uploaded.has(requirementId(name))).length / names.length * 100 : 100;
+      });
+      const score = Math.round(categoryScores.reduce((sum, value) => sum + value, 0) / categoryScores.length);
+      const missing = readinessGroups.flatMap(group => matrix[group].filter(name => !uploaded.has(requirementId(name))));
+      return { score, missing };
+    });
+    const missingCounts = new Map<string, number>();
+    for (const row of readinessRows) for (const name of row.missing) missingCounts.set(name, (missingCounts.get(name) ?? 0) + 1);
+    const readiness = {
+      ready: readinessRows.filter(row => row.score >= 90).length,
+      incomplete: readinessRows.filter(row => row.score < 70).length,
+      averageScore: readinessRows.length ? Math.round(readinessRows.reduce((sum, row) => sum + row.score, 0) / readinessRows.length) : null,
+      topMissing: [...missingCounts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 5),
+    };
     const now = new Date();
     const months = Array.from({ length: 12 }, (_, index) => {
       const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + index, 1));
@@ -146,7 +202,7 @@ Deno.serve(async req => {
       audit: (auditResult.data ?? []).map(row => ({ id: row.id, title: row.summary, detail: label(row.entity_type), date: row.created_at, href: row.application_id ? `/review/applications/${row.application_id}` : '/review/audit-logs' })),
     };
     console.info('[executive-control-tower] Analytics calculated', { liveApplications: apps.length, demoApplications: demoApps.length, projects: analyticsProjects.length });
-    return response({ updatedAt: now.toISOString(), counts: { companies: companies.length + demoGroup('companies').length, projects: analyticsProjects.length, applications: analyticsApps.length, documents: documentCount + demoGroup('documents').length, introducers: analyticsIntroducers.length, meetings: analyticsMeetings.length, leads: leadCount }, distribution, pipeline, industries: [...industries].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value), leaderboard, months, approval: { approved, rejected, rate: approved + rejected ? approved / (approved + rejected) * 100 : null }, upcomingMeetings: analyticsMeetings.filter(meeting => meeting.status === 'scheduled' && Date.parse(meeting.scheduled_at) >= now.getTime()).length, activity });
+    return response({ updatedAt: now.toISOString(), counts: { companies: companies.length + demoGroup('companies').length, projects: analyticsProjects.length, applications: analyticsApps.length, documents: documentCount + demoGroup('documents').length, introducers: analyticsIntroducers.length, meetings: analyticsMeetings.length, leads: leadCount }, readiness, distribution, pipeline, industries: [...industries].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value), leaderboard, months, approval: { approved, rejected, rate: approved + rejected ? approved / (approved + rejected) * 100 : null }, upcomingMeetings: analyticsMeetings.filter(meeting => meeting.status === 'scheduled' && Date.parse(meeting.scheduled_at) >= now.getTime()).length, activity });
   } catch (error) {
     console.error('[executive-control-tower] Analytics request failed', { message: error instanceof Error ? error.message : 'Database request failed' });
     return response({ error: 'Unable to load executive analytics. Please retry.' }, 500);

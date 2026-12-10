@@ -79,7 +79,7 @@ export function IntakeConversionDialog({ source, onConverted }: { source: Intake
         <h3 className="mb-3 text-base font-semibold text-[var(--navy)]">Company profile</h3>
         {context.company ? <p className="mb-6 rounded-xl bg-white p-4 text-sm text-[var(--muted)]">Use existing company: <b className="text-[var(--navy)]">{context.company.company_name}</b>. Its details and referral attribution will not be overwritten.</p> : <div className="company-form-grid mb-6"><CompanyProfileFields values={companyValues ?? emptyCompanyProfile} onChange={(name, value) => setValue(`company.${name}`, value, { shouldValidate: true })}/></div>}
         <h3 className="mb-3 text-base font-semibold text-[var(--navy)]">Project</h3>
-        <div className="company-form-grid"><ProjectOverviewFields register={name => register(`project.${name}`)} showStatus={false}/></div>
+        <div className="company-form-grid"><ProjectOverviewFields register={name => register(`project.${name}`)} watch={name => watch(`project.${name}`) ?? ''} setValue={(name, value) => setValue(`project.${name}`, value, { shouldValidate: true, shouldDirty: true })} showStatus={false}/></div>
         <div className="mt-6"><ApplicationFundingFields register={name => register(`funding.${name}`)}/></div>
         {validationMessage && <p role="alert" className="mt-3 text-sm text-red-800">{String(validationMessage)}</p>}
         <div className="company-form-foot"><span>Creates a submitted project and funding application in the existing review workflow.</span><button className="button button-navy" disabled={isSubmitting}>{isSubmitting ? 'Converting…' : 'Create funding application'} <ArrowRight size={14}/></button></div>
